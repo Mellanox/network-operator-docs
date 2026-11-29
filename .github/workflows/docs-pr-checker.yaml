@@ -1,0 +1,215 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# Merges the documentation PR for a release once its checks pass, then pins that
+# release in the Fern site.
+#
+#   Tag on network-operator
+#     -> docs-ci.yaml opens the "task: update documentation for <tag>" PR
+#     -> wait-for-ci: wait for the required checks on the PR's head commit
+#     -> merge: merge exactly that commit into main and read the merge commit
+#     -> pin-version: docs-pin-version.yaml adds fern/vars-<base>.yml and the
+#        profile and version entry (ref = the merge commit) to fern/docs.yml,
+#        and merges that change too
+#
+# Modeled on network-operator's release-pr-checker.yaml. Differences:
+# - The docs PR comes from the nvidia-ci-cd fork, and pull_request runs from forks
+#   get no secrets. pull_request_target runs from main with secrets instead. It is
+#   safe here because no job checks out or runs code from the PR, and the jobs run
+#   only for the service account and a fixed PR title.
+# - The checks and the merge are bound to one commit. The run takes the PR's head
+#   SHA from its event, reads the checks of that commit (not of "the PR", which
+#   moves with every push), and merges with --match-head-commit so GitHub refuses
+#   the merge when the head is no longer that commit. Without this, a push between
+#   the last check and the merge could be merged by --admin with no checks run.
+#   A push starts a new run for the new commit, and the older run is cancelled.
+# - Only minor release PRs are pinned (branch update-docs-for-vX.Y.0, or a
+#   pre-release update-docs-for-vX.Y.0-suffix, which is pinned as beta).
+#
+# Required configuration:
+# - Secret GH_TOKEN_NVIDIA_CI_CD: token of the nvidia-ci-cd service account. It
+#   needs to be able to merge into main (the merge uses --admin, as in
+#   release-pr-checker.yaml).
+
+name: Docs PR Checker
+
+on:
+  pull_request_target:
+    branches:
+      - main
+    types: [opened, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  wait-for-ci:
+    if: >-
+      github.repository == 'Mellanox/network-operator-docs'
+      && github.actor == 'nvidia-ci-cd'
+      && startsWith(github.event.pull_request.title, 'task: update documentation for ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      pull-requests: read
+      checks: read
+      statuses: read
+    outputs:
+      head_sha: ${{ steps.head.outputs.sha }}
+    steps:
+      - name: Pin the commit to check and merge
+        id: head
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The event has no valid PR head SHA"; exit 1; }
+          echo "sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          echo "Checking and merging commit $HEAD_SHA only."
+
+      - name: Wait for CI checks
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ steps.head.outputs.sha }}
+          CURRENT_JOB_NAME: wait-for-ci
+          REQUIRED_CHECKS: |
+            Fern Check
+          WAIT_INTERVAL: 30
+        run: |
+          echo "Waiting $WAIT_INTERVAL seconds for checks to start..."
+          sleep $WAIT_INTERVAL
+
+          mapfile -t REQUIRED_CHECKS_ARRAY < <(echo "$REQUIRED_CHECKS" | grep -v '^\s*$')
+
+          # Check runs and commit statuses of exactly $HEAD_SHA, as
+          # [{"name": ..., "state": "SUCCESS" | "SKIPPED" | "PENDING" | "FAILURE"}].
+          # gh pr checks is not used: it reports whatever the PR head is now.
+          commit_checks() {
+            {
+              gh api --paginate "repos/$GH_REPO/commits/$HEAD_SHA/check-runs?per_page=100" --jq '
+                .check_runs[] | {name, state: (
+                  if .status != "completed" then "PENDING"
+                  elif .conclusion == "success" then "SUCCESS"
+                  elif .conclusion == "skipped" or .conclusion == "neutral" then "SKIPPED"
+                  else "FAILURE" end)}'
+              gh api "repos/$GH_REPO/commits/$HEAD_SHA/status" --jq '
+                .statuses[] | {name: .context, state: (
+                  if .state == "success" then "SUCCESS"
+                  elif .state == "pending" then "PENDING"
+                  else "FAILURE" end)}'
+            } | jq -s '.'
+          }
+
+          while true; do
+            # A push after this run started means these checks are not for the PR's
+            # head any more. The run for the new commit decides, so stop here.
+            CURRENT_HEAD=$(gh pr view "$PR_NUMBER" --json headRefOid -q .headRefOid)
+            if [[ "$CURRENT_HEAD" != "$HEAD_SHA" ]]; then
+              echo "::error::PR #$PR_NUMBER head moved from $HEAD_SHA to $CURRENT_HEAD; nothing is merged from this run."
+              exit 1
+            fi
+
+            echo "Fetching checks of $HEAD_SHA for PR #$PR_NUMBER..."
+            CHECKS_OUTPUT=$(commit_checks)
+
+            MISSING=0
+            for CHECK in "${REQUIRED_CHECKS_ARRAY[@]}"; do
+              if ! echo "$CHECKS_OUTPUT" | jq -e --arg c "$CHECK" '.[] | select(.name == $c)' >/dev/null; then
+                echo "Required check '$CHECK' not found yet."
+                MISSING=1
+              fi
+            done
+            if [[ "$MISSING" == "1" ]]; then
+              echo "Waiting $WAIT_INTERVAL seconds..."
+              sleep $WAIT_INTERVAL
+              continue
+            fi
+
+            # Exit immediately if any check fails
+            FAILED_CHECKS=$(echo "$CHECKS_OUTPUT" | jq -r '.[] | select(.state == "FAILURE") | .name')
+            if [[ -n "$FAILED_CHECKS" ]]; then
+              echo "The following checks have failed:"
+              echo "$FAILED_CHECKS"
+              exit 1
+            fi
+
+            # Verify all checks are either SUCCESS or SKIPPED
+            INCOMPLETE_CHECKS=$(echo "$CHECKS_OUTPUT" | jq -r '.[] | select(.name != env.CURRENT_JOB_NAME) | select(.state != "SUCCESS" and .state != "SKIPPED") | .name')
+
+            if [[ -z "$INCOMPLETE_CHECKS" ]]; then
+              echo "All checks have succeeded or are skipped."
+              break
+            else
+              echo "Waiting $WAIT_INTERVAL seconds for the following checks to complete successfully:"
+              echo "$INCOMPLETE_CHECKS"
+              sleep $WAIT_INTERVAL
+            fi
+          done
+
+  merge:
+    needs: wait-for-ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.merge.outputs.tag }}
+      sha: ${{ steps.merge.outputs.sha }}
+    env:
+      GH_TOKEN: ${{ secrets.GH_TOKEN_NVIDIA_CI_CD }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ needs.wait-for-ci.outputs.head_sha }}
+    steps:
+      - name: Merge the PR and read its merge commit
+        id: merge
+        run: |
+          set -euo pipefail
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No checked commit to merge"; exit 1; }
+          PR_STATE=$(gh pr view "$PR_NUMBER" --json state -q .state)
+          if [ "$PR_STATE" != "OPEN" ]; then
+            echo "::error::PR #$PR_NUMBER is not open (current state: $PR_STATE). Skipping merge."
+            exit 1
+          fi
+          HEAD_REF=$(gh pr view "$PR_NUMBER" --json headRefName -q .headRefName)
+
+          # There are branch protection rules in place, to override them, we need to pass --admin option.
+          # --admin skips the required checks, so the merge must name the commit whose
+          # checks passed: GitHub refuses it when the PR head is a different commit.
+          gh pr merge "$PR_NUMBER" --merge --admin --match-head-commit "$HEAD_SHA"
+
+          # The merge commit is on main, so it stays reachable for the pinned ref.
+          SHA=""
+          for attempt in 1 2 3 4 5 6; do
+            SHA=$(gh pr view "$PR_NUMBER" --json mergeCommit -q '.mergeCommit.oid // ""')
+            [ -n "$SHA" ] && break
+            sleep 5
+          done
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Could not read the merge commit of PR #$PR_NUMBER"; exit 1; }
+          echo "Merged PR #$PR_NUMBER as $SHA (branch $HEAD_REF)"
+
+          # Only minor releases are pinned: branch update-docs-for-vX.Y.0, with an
+          # optional pre-release suffix (-rc.1), which is pinned as beta.
+          TAG=${HEAD_REF#update-docs-for-}
+          if [[ "$HEAD_REF" == update-docs-for-* && "$TAG" =~ ^v[0-9]+\.[0-9]+\.0(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+            echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "Branch '$HEAD_REF' is not a minor docs release (update-docs-for-vX.Y.0[-suffix]); not pinning a version."
+          fi
+
+  pin-version:
+    needs: merge
+    if: needs.merge.outputs.tag != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docs-pin-version.yaml
+    with:
+      tag: ${{ needs.merge.outputs.tag }}
+      sha: ${{ needs.merge.outputs.sha }}
+      dry_run: false
+    secrets: inherit

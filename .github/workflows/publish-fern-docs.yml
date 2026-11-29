@@ -1,18 +1,27 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-# Publishes the Fern documentation site when a docs tag is pushed or manually triggered.
+# Publishes the Fern documentation site on every push to main (that is, on every
+# merge), when a docs tag is pushed, or when triggered manually.
 #
-# To publish:  git tag docs/v26.10.0 && git push origin docs/v26.10.0
+# A release produces two merges: the docs PR (docs-ci.yaml) and the version pin
+# (docs-pin-version.yaml). Each one publishes.
+#
+# To publish by hand:  git tag docs/v26.10.0 && git push origin docs/v26.10.0
 # Or use the "Run workflow" button in the Actions tab.
 #
 # Required configuration:
 # - Organization secret: FERN_TOKEN (from `fern token` for the nvidia Fern org)
+#
+# Merges made with the default GITHUB_TOKEN do not start workflows, so the PRs that
+# the automation merges use the nvidia-ci-cd token instead (see docs-pr-checker.yaml).
 
 name: Publish Fern Docs
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'docs/v*'
   workflow_dispatch: {}
@@ -20,12 +29,16 @@ on:
 permissions:
   contents: read
 
+# Runs queue instead of cancelling each other, so a publish that is already
+# uploading is never interrupted. GitHub keeps only the newest queued run.
 concurrency:
   group: fern-publish
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:
+    # Forks have no FERN_TOKEN and must not publish.
+    if: github.repository == 'Mellanox/network-operator-docs'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
