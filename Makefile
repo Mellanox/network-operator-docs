@@ -242,6 +242,12 @@ FERN ?= npx --yes fern-api
 docs-check:
 	$(FERN) check
 
+# Tests of hack/fern/add_version.go, the tool that pins released versions in
+# fern/docs.yml. Needs Go; there is no go.mod, so the files are named.
+.PHONY: docs-tool-test
+docs-tool-test:
+	go test hack/fern/add_version.go hack/fern/add_version_test.go
+
 # Local preview on http://localhost:3000 (NVIDIA theme needs FERN_TOKEN or 'fern login').
 # Restart it after editing docs/common/vars.yml or fern/docs.yml.
 .PHONY: docs-preview

@@ -1,0 +1,250 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# Pins a released version in the Fern site.
+#
+# Given a release tag and the commit on main that holds that release's docs, it
+#   1. copies docs/common/vars.yml from that commit to fern/vars-<base>.yml, where
+#      <base> is the tag without a pre-release suffix (v26.10.0-rc.1 -> v26.10.0),
+#   2. adds a profile and a version entry (ref = that commit) to fern/docs.yml. A
+#      pre-release tag (vX.Y.Z-suffix) gets availability: beta, which the GA tag
+#      removes later,
+#   3. validates the result with `fern check`,
+#   4. opens a pull request with the change and merges it into main.
+#
+# Called by docs-pr-checker.yaml after it merges the docs PR for a release. It can
+# also be started by hand, for example to backfill a version. Start with dry_run
+# set to true to see the change without pushing anything.
+#
+# Required configuration:
+# - Secret GH_TOKEN_NVIDIA_CI_CD: token of the nvidia-ci-cd service account. It
+#   opens the PR from the account's fork and merges it, so that the merge
+#   triggers the publish workflow (a merge made with GITHUB_TOKEN would not).
+
+name: Pin Docs Version
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        type: string
+        required: true
+        description: Release tag to pin, vX.Y.0 or a pre-release vX.Y.0-suffix, for example v26.10.0 or v26.10.0-rc.1
+      sha:
+        type: string
+        required: true
+        description: Full SHA of the commit on main that holds that release's docs
+      dry_run:
+        type: boolean
+        default: true
+        description: Only print the change; do not push, open a PR or merge
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      sha:
+        type: string
+        required: true
+      dry_run:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# GitHub keeps one pending run per concurrency group and cancels the older pending
+# ones. A single group for every version would therefore drop queued versions
+# (three pins submitted while one runs leave only the newest). So each version has
+# its own group, and a dry run has its own too, so that it cannot replace a real pin.
+# Versions then run at the same time, and the PR step handles the overlap: when
+# another pin was merged first and the PRs conflict, it starts again from the current
+# main (see "Open a PR and merge it"). Only runs for the same version and mode queue,
+# and there the newest request wins.
+#
+# Different pre-releases of one version (rc.1 and rc.2) also run at the same time and
+# update the same entry. The order they finish in is not the order they were made in,
+# so hack/fern/add_version.go decides by version: it refuses a pre-release that is
+# older than the one already pinned, and the PR step then fails (and closes its PR).
+concurrency:
+  group: docs-pin-version-${{ inputs.tag }}-${{ inputs.dry_run }}
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    if: github.repository == 'Mellanox/network-operator-docs'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.GH_TOKEN_NVIDIA_CI_CD }}
+      TAG: ${{ inputs.tag }}
+      SHA: ${{ inputs.sha }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - name: Validate inputs
+        # Inputs reach the shell only through env vars, and are checked here.
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.0(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]] \
+            || { echo "::error::tag '$TAG' is not vX.Y.0 or vX.Y.0-suffix"; exit 1; }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full 40-character lowercase SHA"; exit 1; }
+
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GH_TOKEN_NVIDIA_CI_CD }}  # token must be explicitly set here for the push below
+
+      - name: Check that the commit is on main
+        run: |
+          git merge-base --is-ancestor "$SHA" origin/main \
+            || { echo "::error::$SHA is not on main"; exit 1; }
+          git cat-file -e "$SHA:docs/common/vars.yml" \
+            || { echo "::error::$SHA has no docs/common/vars.yml"; exit 1; }
+
+      - name: Setup Go
+        uses: actions/setup-go@v5.0.2
+        with:
+          go-version: 1.23.x
+
+      - name: Test the version tool
+        # The tool edits fern/docs.yml and a PR with its output is merged without
+        # review, so run its tests first.
+        run: go test hack/fern/add_version.go hack/fern/add_version_test.go
+
+      - name: Add the version
+        run: |
+          git show "$SHA:docs/common/vars.yml" | go run hack/fern/add_version.go --tag "$TAG" --sha "$SHA"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Fern CLI
+        # Unpinned on purpose: the nvidia Fern org enforces the allowed CLI range.
+        run: npm install -g fern-api@latest
+
+      - name: Validate
+        run: fern check
+
+      - name: Show the change
+        run: |
+          git status --short
+          git diff
+
+      - name: Open a PR and merge it
+        if: ${{ env.DRY_RUN != 'true' }}
+        env:
+          BRANCH: pin-docs-version-${{ inputs.tag }}
+          COMMIT_MESSAGE: "task: pin docs version ${{ inputs.tag }}"
+          MAX_ATTEMPTS: 4
+        run: |
+          set -euo pipefail
+          git config user.name  nvidia-ci-cd
+          git config user.email svc-cloud-orch-gh@nvidia.com
+
+          # gh repo fork may rename origin, so keep this repository under a fixed
+          # remote name: every attempt starts from its current main.
+          git remote add parent "$(git remote get-url origin)"
+
+          # Same pattern as docs-ci.yaml: the PR comes from the service account's fork.
+          gh repo fork --remote --default-branch-only
+
+          # Edits the tree and stages the result. Safe to repeat: a second run on the
+          # same tree changes nothing. It is called inside an if, where set -e does
+          # not apply, so every command is checked here.
+          apply() {
+            git show "$SHA:docs/common/vars.yml" \
+              | go run hack/fern/add_version.go --tag "$TAG" --sha "$SHA" || return 1
+            fern check || return 1
+            # The vars file is named after the base version: vars-v26.10.0.yml for
+            # both v26.10.0 and v26.10.0-rc.1.
+            git add fern/docs.yml "fern/vars-${TAG%%-*}.yml" || return 1
+          }
+
+          # Another pin can merge while this one runs (different versions run at the
+          # same time). Then this PR conflicts on fern/docs.yml, and the answer is to
+          # make the edit again on top of the new main, so every requested version
+          # reaches main.
+          attempt=1
+          while true; do
+            if [ "$attempt" -gt 1 ]; then
+              echo "Attempt $attempt of $MAX_ATTEMPTS: starting again from the current main."
+              git fetch parent main
+              git checkout -B "$BRANCH" parent/main
+            fi
+            # The tool refuses a stale request: a pre-release older than the one that
+            # main now has (rc.1 after rc.2), or any pre-release after GA. That can
+            # first show on a retry, when another pin merged meanwhile. Fail, and
+            # close the PR the previous attempt left open, as it is obsolete.
+            if ! apply; then
+              if [ "$attempt" -gt 1 ]; then
+                gh pr close "$PR_URL" --comment "Closed: $TAG can no longer be applied to the current main (see the workflow run)." || true
+              fi
+              echo "::error::Could not apply $TAG to the current main."
+              exit 1
+            fi
+            if git diff --cached --quiet; then
+              echo "Nothing to change: $TAG is already pinned to $SHA."
+              exit 0
+            fi
+
+            git checkout -B "$BRANCH"
+            git commit -sm "$COMMIT_MESSAGE"
+            HEAD_COMMIT=$(git rev-parse HEAD)
+            git push -u origin "$BRANCH" -f
+
+            # A rerun after a failed merge finds the PR still open (the push above just
+            # updated its branch), so reuse it: gh pr create would fail on it. gh pr list
+            # --head takes a branch name only, so keep the PRs from the service
+            # account's fork.
+            PR_URL=$(gh pr list --state open --base main --head "$BRANCH" \
+              --json url,headRepositoryOwner \
+              --jq '[.[] | select(.headRepositoryOwner.login == "nvidia-ci-cd") | .url][0] // ""')
+            if [ -n "$PR_URL" ]; then
+              echo "Reusing the open PR $PR_URL"
+            else
+              PR_URL=$(gh pr create \
+                --head "nvidia-ci-cd:$BRANCH" \
+                --base main \
+                --title "$COMMIT_MESSAGE" \
+                --body "Pins $TAG to $SHA. Created by the *${{ github.job }}* job in [${{ github.repository }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).")
+              echo "Opened $PR_URL"
+            fi
+
+            # fern check above already validated the change, so merge right away, and
+            # only the commit that was validated. The merge can fail for a few seconds
+            # while GitHub computes mergeability; a conflict will not go away, so stop
+            # waiting and start again from the current main.
+            merged=false
+            for merge_try in 1 2 3 4 5; do
+              if gh pr merge "$PR_URL" --merge --admin --match-head-commit "$HEAD_COMMIT"; then
+                merged=true
+                break
+              fi
+              STATE=$(gh pr view "$PR_URL" --json state,mergeable -q '.state + " " + .mergeable' || true)
+              case "$STATE" in
+                "MERGED "*)
+                  merged=true
+                  break
+                  ;;
+                "OPEN CONFLICTING")
+                  echo "$PR_URL conflicts with main."
+                  break
+                  ;;
+              esac
+              echo "Merge try $merge_try failed ($STATE); retrying in 15 seconds..."
+              sleep 15
+            done
+            if [ "$merged" = true ]; then
+              echo "Merged $PR_URL"
+              exit 0
+            fi
+
+            if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+              echo "::error::Could not merge $PR_URL after $attempt attempts. Run the workflow again; it reuses the open PR."
+              exit 1
+            fi
+            attempt=$((attempt + 1))
+          done

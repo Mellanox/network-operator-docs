@@ -14,6 +14,7 @@ fern/
   fern.config.json      # Fern organization and CLI version
   docs.yml              # Site settings, theme, versions, variable profile
   redirects.yml         # Old Sphinx *.html URLs -> Fern URLs
+  vars-vX.Y.Z.yml       # Variables of each pinned version (see Release automation)
 docs/
   index.yml             # Navigation
   common/vars.yml       # Shared variables (versions, repositories, ...)
@@ -92,8 +93,8 @@ when you are logged in (`npx fern-api login`) or `FERN_TOKEN` is set.
 
 - Pull requests run `fern check` and, for branches in this repository, post a
   preview link (`fern-docs-ci.yml`, `fern-docs-preview-*.yml`).
-- Push a `docs/v*` tag, or run the "Publish Fern Docs" workflow, to publish
-  (`publish-fern-docs.yml`).
+- Every push to `main` (every merge) publishes the site (`publish-fern-docs.yml`).
+  A `docs/v*` tag or the "Publish Fern Docs" workflow publishes by hand.
 
 Both preview and publish need the `FERN_TOKEN` repository secret.
 
@@ -102,7 +103,75 @@ Both preview and publish need the `FERN_TOKEN` repository secret.
 `make release-build` regenerates `docs/common/vars.yml`, the container image digests,
 the Helm and CRD reference pages, and the processed examples for a release.
 
-It does not touch `fern/docs.yml`. Update the `display-name` of the latest version
-there by hand, because Fern's production publish reads a variable reference in
-that file as an environment variable and fails when it is not set. When the pinned
-`ref` of an older version changes, update its vars file (`fern/vars-v24.4.0.yml`) too.
+It does not touch `fern/docs.yml`. Display names there are written out, because
+Fern's production publish reads a variable reference in that file as an environment
+variable and fails when it is not set.
+
+### Release automation
+
+A release is documented and pinned without manual steps:
+
+1. A release tag on network-operator starts `docs-ci.yaml` with that tag. It runs
+   `make release-build` and opens the PR "task: update documentation for `<tag>`"
+   from the `nvidia-ci-cd` fork.
+2. `docs-pr-checker.yaml` takes the PR's head commit, waits for the `Fern Check` check
+   of that commit and merges exactly that commit (`--match-head-commit`), then reads
+   the merge commit. If someone pushes to the PR after the checks passed, GitHub
+   refuses the merge, because `--admin` would otherwise merge a commit whose checks
+   never ran. The push starts a new run for the new commit.
+3. For a minor release tag (`vX.Y.0`, or a pre-release such as `vX.Y.0-rc.1`),
+   `docs-pin-version.yaml` takes `docs/common/vars.yml` from that merge commit and
+   runs `hack/fern/add_version.go`. The program writes `fern/vars-vX.Y.0.yml` and adds
+   a `vX_Y_0` profile and a version entry whose `ref` is the merge commit to
+   `fern/docs.yml`. The workflow runs `fern check`, then opens and merges a PR with
+   the change.
+4. Each merge to `main` publishes the site (`publish-fern-docs.yml`).
+
+Everything is keyed by the base version `vX.Y.0`, so a pre-release and its GA release
+share one entry:
+
+| Tag | Vars file | Version entry |
+| --- | --- | --- |
+| `v26.10.0-rc.1` | `fern/vars-v26.10.0.yml` | display name `v26.10.0-rc.1`, slug `v26.10.0`, `availability: beta` |
+| `v26.10.0-rc.2` | same file, refreshed | same entry, new display name and `ref` |
+| `v26.10.0` | same file, refreshed | same entry, display name `v26.10.0`, `availability: beta` removed |
+
+A new entry goes among the pinned entries so that versions stay newest first. Versions
+are compared as numbers (`v26.10.0` is newer than `v26.9.0`), so backfilling `v25.10.0`
+lands between `v26.10.0` and `v24.4.0`. The unreleased `dev` entry keeps its place.
+
+A pre-release never replaces an entry that is already GA, nor a newer pre-release:
+pinning `v26.10.0-rc.1` when `rc.2` is already there stops with an error, and so does
+any pre-release after the GA release. Suffixes are ordered like SemVer pre-releases
+(`rc.2` < `rc.10`, `beta` < `rc`). Pre-releases of one version run at the same time,
+so the order they finish in is not the order they were tagged, and the program decides
+by version before it replaces the saved tag, commit and variables. If it cannot read
+the existing display name it refuses too, instead of guessing. Patch releases (`vX.Y.Z`, Z > 0) target the `vX.Y.x` branch and are
+not pinned.
+
+Several versions can be pinned at the same time, and none is dropped. GitHub keeps
+only one pending run per concurrency group, so `docs-pin-version.yaml` uses a group
+per version (a dry run has its own too). Runs for different versions overlap, and
+when another pin was merged first the PR step starts again from the current `main`,
+makes the edit again and merges, up to four attempts. Two requests for the same
+version queue, and the newest one wins.
+
+If the pin PR was opened but could not be merged, run the workflow again: it reuses
+the open PR instead of failing on a second `gh pr create`.
+
+The program has table-driven tests (repeated runs, pre-release updates, promotion to
+GA, a pre-release after GA, ordering, and that unrelated entries stay unchanged). Run
+them with `make docs-tool-test`. The pin workflow runs them before it edits anything,
+and `fern-docs-ci.yml` runs them on pull requests that change the program.
+
+To pin a version by hand, run the "Pin Docs Version" workflow with the tag and the
+SHA of the commit on `main` that holds that release's docs. It starts as a dry run
+that prints the change without pushing anything. The same change locally:
+
+```bash
+git show <sha>:docs/common/vars.yml | go run hack/fern/add_version.go --tag v26.10.0 --sha <sha>
+```
+
+The workflows use the `GH_TOKEN_NVIDIA_CI_CD` secret to open and merge the PRs.
+Merges made with it start the publish workflow; merges made with the default
+`GITHUB_TOKEN` would not.

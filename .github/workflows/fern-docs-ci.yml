@@ -47,6 +47,25 @@ jobs:
             echo "docs=true" >> "$GITHUB_OUTPUT"
           fi
 
+          # The version tool that the release automation runs has its own tests.
+          if [ "$EVENT_NAME" = "pull_request" ] && \
+             ! git diff --name-only --no-renames HEAD^1 HEAD \
+               | grep -qE '^(hack/fern/add_version(_test)?\.go|\.github/workflows/fern-docs-ci\.yml)$'; then
+            echo "tool=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "tool=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Go
+        if: steps.changes.outputs.tool == 'true'
+        uses: actions/setup-go@v5.0.2
+        with:
+          go-version: 1.23.x
+
+      - name: Test the version tool
+        if: steps.changes.outputs.tool == 'true'
+        run: make docs-tool-test
+
       - name: Setup Node.js
         if: steps.changes.outputs.docs == 'true'
         uses: actions/setup-node@v4
