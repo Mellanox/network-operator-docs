@@ -23,8 +23,9 @@
 #   the merge when the head is no longer that commit. Without this, a push between
 #   the last check and the merge could be merged by --admin with no checks run.
 #   A push starts a new run for the new commit, and the older run is cancelled.
-# - Only minor release PRs are pinned (branch update-docs-for-vX.Y.0, or a
-#   pre-release update-docs-for-vX.Y.0-suffix, which is pinned as beta).
+# - Only release PRs are pinned (branch update-docs-for-vX.Y.Z, or a pre-release
+#   update-docs-for-vX.Y.Z-suffix, which is pinned as beta). Patch releases target
+#   the release branch v<major>.<minor>.x, so the PR is also watched there.
 #
 # Required configuration:
 # - Secret GH_TOKEN_NVIDIA_CI_CD: token of the nvidia-ci-cd service account. It
@@ -37,7 +38,7 @@ on:
   pull_request_target:
     branches:
       - main
-      - v*
+      - 'v*.x'
     types: [opened, reopened, synchronize]
 
 permissions: {}
@@ -193,14 +194,14 @@ jobs:
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Could not read the merge commit of PR #$PR_NUMBER"; exit 1; }
           echo "Merged PR #$PR_NUMBER as $SHA (branch $HEAD_REF)"
 
-          # Only minor releases are pinned: branch update-docs-for-vX.Y.0, with an
+          # Only releases are pinned: branch update-docs-for-vX.Y.Z, with an
           # optional pre-release suffix (-rc.1), which is pinned as beta.
           TAG=${HEAD_REF#update-docs-for-}
-          if [[ "$HEAD_REF" == update-docs-for-* && "$TAG" =~ ^v[0-9]+\.[0-9]+\.0(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
+          if [[ "$HEAD_REF" == update-docs-for-* && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
             echo "tag=$TAG" >> "$GITHUB_OUTPUT"
             echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           else
-            echo "Branch '$HEAD_REF' is not a minor docs release (update-docs-for-vX.Y.0[-suffix]); not pinning a version."
+            echo "Branch '$HEAD_REF' is not a docs release (update-docs-for-vX.Y.Z[-suffix]); not pinning a version."
           fi
 
   pin-version:
