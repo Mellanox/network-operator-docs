@@ -29,7 +29,7 @@ on:
       tag:
         type: string
         required: true
-        description: Release tag to pin, vX.Y.0 or a pre-release vX.Y.0-suffix, for example v26.10.0 or v26.10.0-rc.1
+        description: Release tag to pin, vX.Y.Z or a pre-release vX.Y.Z-suffix, for example v26.10.0, v24.4.1 or v26.10.0-rc.1
       sha:
         type: string
         required: true
@@ -84,8 +84,8 @@ jobs:
       - name: Validate inputs
         # Inputs reach the shell only through env vars, and are checked here.
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.0(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]] \
-            || { echo "::error::tag '$TAG' is not vX.Y.0 or vX.Y.0-suffix"; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]] \
+            || { echo "::error::tag '$TAG' is not vX.Y.Z or vX.Y.Z-suffix"; exit 1; }
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full 40-character lowercase SHA"; exit 1; }
 
       - name: Checkout main
@@ -95,10 +95,19 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GH_TOKEN_NVIDIA_CI_CD }}  # token must be explicitly set here for the push below
 
-      - name: Check that the commit is on main
+      - name: Check that the commit is on main or a release branch
+        # Patch releases are documented on their release branch (v<major>.<minor>.x),
+        # so the commit can be on either. The pin itself is always written to main.
         run: |
-          git merge-base --is-ancestor "$SHA" origin/main \
-            || { echo "::error::$SHA is not on main"; exit 1; }
+          ON_BRANCH=""
+          for branch in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin/main 'refs/remotes/origin/v*.x'); do
+            if git merge-base --is-ancestor "$SHA" "$branch"; then
+              ON_BRANCH="$branch"
+              break
+            fi
+          done
+          [ -n "$ON_BRANCH" ] || { echo "::error::$SHA is not on main or on a v*.x release branch"; exit 1; }
+          echo "$SHA is on $ON_BRANCH"
           git cat-file -e "$SHA:docs/common/vars.yml" \
             || { echo "::error::$SHA has no docs/common/vars.yml"; exit 1; }
 
