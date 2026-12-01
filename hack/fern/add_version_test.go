@@ -44,9 +44,9 @@ profiles:
   default:
     vars: ../docs/common/vars.yml
   v24_4_0:
-    vars: ./vars-v24.4.0.yml
+    vars: ./vars/v24.4.0.yml
   v26_10_0:
-    vars: ./vars-v26.10.0.yml
+    vars: ./vars/v26.10.0.yml
 
 versions:
   # Display names are written out.
@@ -440,7 +440,7 @@ func TestPin(t *testing.T) {
 				}
 				// The profile points at the vars file of the base version.
 				last, _ := parseTag(tt.steps[len(tt.steps)-1].tag)
-				if want := "  " + last.profile + ":\n    vars: ./vars-" + last.base + ".yml"; !strings.Contains(got.profileText, want) {
+				if want := "  " + last.profile + ":\n    vars: ./vars/" + last.base + ".yml"; !strings.Contains(got.profileText, want) {
 					t.Errorf("profile for %s is missing or wrong:\n%s", last.base, got.profileText)
 				}
 			})

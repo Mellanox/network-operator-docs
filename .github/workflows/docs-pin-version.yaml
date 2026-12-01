@@ -4,7 +4,7 @@
 # Pins a released version in the Fern site.
 #
 # Given a release tag and the commit on main that holds that release's docs, it
-#   1. copies docs/common/vars.yml from that commit to fern/vars-<base>.yml, where
+#   1. copies docs/common/vars.yml from that commit to fern/vars/<base>.yml, where
 #      <base> is the tag without a pre-release suffix (v26.10.0-rc.1 -> v26.10.0),
 #   2. adds a profile and a version entry (ref = that commit) to fern/docs.yml. A
 #      pre-release tag (vX.Y.Z-suffix) gets availability: beta, which the GA tag
@@ -167,9 +167,9 @@ jobs:
             git show "$SHA:docs/common/vars.yml" \
               | go run hack/fern/add_version.go --tag "$TAG" --sha "$SHA" || return 1
             fern check || return 1
-            # The vars file is named after the base version: vars-v26.10.0.yml for
+            # The vars file is named after the base version: v26.10.0.yml for
             # both v26.10.0 and v26.10.0-rc.1.
-            git add fern/docs.yml "fern/vars-${TAG%%-*}.yml" || return 1
+            git add fern/docs.yml "fern/vars/${TAG%%-*}.yml" || return 1
           }
 
           # Another pin can merge while this one runs (different versions run at the
