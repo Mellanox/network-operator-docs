@@ -21,7 +21,7 @@ limitations under the License.
 // pre-release and the GA release that follows it share one entry.
 //
 // It reads the docs/common/vars.yml of the release commit from stdin and:
-//   - writes it to fern/vars-<base>.yml (never fern/vars-<base>-<suffix>.yml),
+//   - writes it to fern/vars/<base>.yml (never fern/vars/<base>-<suffix>.yml),
 //   - adds a v<major>_<minor>_<patch> profile that points at that file,
 //   - adds a version entry pinned to the release commit (ref), placed among the
 //     pinned entries so that versions stay newest first (compared as numbers, so
@@ -288,7 +288,7 @@ func addProfile(lines []string, r release) ([]string, bool, error) {
 	for insertAt > start && strings.TrimSpace(lines[insertAt-1]) == "" {
 		insertAt--
 	}
-	block := []string{"  " + r.profile + ":", "    vars: ./vars-" + r.base + ".yml"}
+	block := []string{"  " + r.profile + ":", "    vars: ./vars/" + r.base + ".yml"}
 	return insert(lines, insertAt, block), true, nil
 }
 
@@ -475,7 +475,7 @@ func addVersion(lines []string, r release, sha string) ([]string, string, error)
 // result is the outcome of pinning one release.
 type result struct {
 	docs         string // new fern/docs.yml
-	vars         string // content of fern/vars-<base>.yml
+	vars         string // content of fern/vars/<base>.yml
 	profileAdded bool
 	state        string // "added" or "updated"
 }
@@ -529,7 +529,7 @@ func main() {
 		die("%v", err)
 	}
 
-	varsPath := filepath.Join(root, "fern", "vars-"+r.base+".yml")
+	varsPath := filepath.Join(root, "fern", "vars", r.base+".yml")
 	mustWrite(varsPath, res.vars)
 	mustWrite(docsPath, res.docs)
 
@@ -555,6 +555,9 @@ func mustRead(path string) string {
 }
 
 func mustWrite(path, content string) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		die("cannot create %s: %v", filepath.Dir(path), err)
+	}
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		die("cannot write %s: %v", path, err)
 	}

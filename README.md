@@ -14,7 +14,7 @@ fern/
   fern.config.json      # Fern organization and CLI version
   docs.yml              # Site settings, theme, versions, variable profile
   redirects.yml         # Old Sphinx *.html URLs -> Fern URLs
-  vars-vX.Y.Z.yml       # Variables of each pinned version (see Release automation)
+  vars/vX.Y.Z.yml       # Variables of each pinned version (see Release automation)
 docs/
   index.yml             # Navigation
   common/vars.yml       # Shared variables (versions, repositories, ...)
@@ -121,7 +121,7 @@ A release is documented and pinned without manual steps:
    never ran. The push starts a new run for the new commit.
 3. For a minor release tag (`vX.Y.0`, or a pre-release such as `vX.Y.0-rc.1`),
    `docs-pin-version.yaml` takes `docs/common/vars.yml` from that merge commit and
-   runs `hack/fern/add_version.go`. The program writes `fern/vars-vX.Y.0.yml` and adds
+   runs `hack/fern/add_version.go`. The program writes `fern/vars/vX.Y.0.yml` and adds
    a `vX_Y_0` profile and a version entry whose `ref` is the merge commit to
    `fern/docs.yml`. The workflow runs `fern check`, then opens and merges a PR with
    the change.
@@ -132,7 +132,7 @@ share one entry:
 
 | Tag | Vars file | Version entry |
 | --- | --- | --- |
-| `v26.10.0-rc.1` | `fern/vars-v26.10.0.yml` | display name `v26.10.0-rc.1`, slug `v26.10.0`, `availability: beta` |
+| `v26.10.0-rc.1` | `fern/vars/v26.10.0.yml` | display name `v26.10.0-rc.1`, slug `v26.10.0`, `availability: beta` |
 | `v26.10.0-rc.2` | same file, refreshed | same entry, new display name and `ref` |
 | `v26.10.0` | same file, refreshed | same entry, display name `v26.10.0`, `availability: beta` removed |
 
