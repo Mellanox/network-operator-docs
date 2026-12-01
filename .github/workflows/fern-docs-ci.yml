@@ -56,6 +56,15 @@ jobs:
             echo "tool=true" >> "$GITHUB_OUTPUT"
           fi
 
+          # The helper that the quick-start example renderer runs has its own tests.
+          if [ "$EVENT_NAME" = "pull_request" ] && \
+             ! git diff --name-only --no-renames HEAD^1 HEAD \
+               | grep -qE '^(hack/(enable_firmware_reset|test_enable_firmware_reset)\.py|hack/render-quick-start-examples\.sh|examples/processed/.*|Makefile|\.github/workflows/fern-docs-ci\.yml)$'; then
+            echo "script=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "script=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Setup Go
         if: steps.changes.outputs.tool == 'true'
         uses: actions/setup-go@v5.0.2
@@ -65,6 +74,10 @@ jobs:
       - name: Test the version tool
         if: steps.changes.outputs.tool == 'true'
         run: make docs-tool-test
+
+      - name: Test the quick-start example helper
+        if: steps.changes.outputs.script == 'true'
+        run: make docs-script-test
 
       - name: Setup Node.js
         if: steps.changes.outputs.docs == 'true'

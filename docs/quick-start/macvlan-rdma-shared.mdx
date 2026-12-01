@@ -8,47 +8,130 @@ title: "Deploy MacVLAN Network with RDMA Shared Device"
 */}
 
 <Note>
-You can automate the configuration of this use case with NVIDIA Kubernetes Launch Kit.
-For more details, see [Configuration Assistance with Kubernetes Launch Kit](/k8s-launch-kit/k8s-launch-kit).
+These manifests are the Kubernetes Launch Kit render for preset `PowerEdge-XE9680-H200` and the Network Operator `${network_operator_version}` release line. Multirail stays at the Launch Kit default, so each east-west rail is its own document in the pool and network files. Install the Network Operator chart before applying these custom resources. Helm `values.yaml` is omitted.
+
+```bash
+l8k generate \
+  --for PowerEdge-XE9680-H200 \
+  --node-selector "nvidia.com/gpu.product=NVIDIA-H200" \
+  --network-operator-release <MAJOR.MINOR> \
+  --fabric ethernet \
+  --deployment-type rdma_shared \
+  --skip-network-operator-helm \
+  --save-deployment-files ./deployment
+```
+
+Replace `<MAJOR.MINOR>` with the release line of Network Operator `${network_operator_version}` (for example, `26.10` for `v26.10.0`).
+
+For the Launch Kit discover, deploy, and validate flow, see [Configuration Assistance with Kubernetes Launch Kit](/k8s-launch-kit/k8s-launch-kit).
 </Note>
 
-**Step 1**: Create NicClusterPolicy with RDMA shared device
+**Prerequisite**: Label the target nodes
+
+The `--node-selector` of the command above is copied into every manifest of the bundle: the NIC node policy, the IP pools, the NIC configuration template, and the example DaemonSet. Only nodes that carry the label `nvidia.com/gpu.product=NVIDIA-H200` are selected. A node without it gets no NIC configuration and no example pod. Installing the Network Operator does not add this label; NVIDIA GPU Feature Discovery, which is part of the GPU Operator, does.
+
+Check which of the nodes you want to use have the label:
+
+```bash
+kubectl get nodes -L nvidia.com/gpu.product
+```
+
+If the column is empty or shows a different value, choose one of these options.
+
+Add the label to the nodes:
+
+```bash
+kubectl label node <node-name> nvidia.com/gpu.product=NVIDIA-H200
+```
+
+Or run `l8k generate` again with `--node-selector` set to a `key=value` label that those nodes already carry, for example the value that GPU Feature Discovery reports, or `feature.node.kubernetes.io/pci-15b3.present=true` for every node with an NVIDIA networking device when Node Feature Discovery runs in the cluster. Launch Kit uses the new selector in all the manifests, so the steps below stay the same.
+
+**Prepare the generated files**
+
+`l8k generate` writes the preset name, `PowerEdge-XE9680-H200`, into the names of the policies, IP pools, networks, and DaemonSet. Kubernetes rejects uppercase letters in object names, so lowercase it in the generated files before you apply them. The file names stay as they are. The manifests shown on this page already have this change.
+
+```bash
+cd deployment/network-operator
+sed -i.bak 's/PowerEdge-XE9680-H200/poweredge-xe9680-h200/g' [0-9]*-*.yaml
+rm -f ./*.bak
+grep -n 'PowerEdge-XE9680-H200' [0-9]*-*.yaml
+```
+
+The last command must print nothing. Run the `kubectl apply` commands below from this directory.
+
+Apply the numbered files under `deployment/network-operator/` in filename order.
+
+**Step 1**: Create NicClusterPolicy
 
 <Code src="../../examples/processed/macvlan-rdma-shared/10-nicclusterpolicy.yaml" language="yaml" title={false} />
 
 ```bash
-kubectl apply -f nicclusterpolicy.yaml
+kubectl apply -f 10-nicclusterpolicy.yaml
 ```
 
-**Step 2**: Create IPPool for nv-ipam
+**Step 2**: Create NicNodePolicy
 
-<Code src="../../examples/processed/macvlan-rdma-shared/20-ippool.yaml" language="yaml" title={false} />
+<Code src="../../examples/processed/macvlan-rdma-shared/11-nicnodepolicy-PowerEdge-XE9680-H200.yaml" language="yaml" title={false} />
 
 ```bash
-kubectl apply -f ippool.yaml
+kubectl apply -f 11-nicnodepolicy-PowerEdge-XE9680-H200.yaml
 ```
 
-**Step 3**: Create MacvlanNetwork
+**Step 3**: Create IPPool resources for nv-ipam
 
-<Code src="../../examples/processed/macvlan-rdma-shared/30-macvlannetwork.yaml" language="yaml" title={false} />
+<Code src="../../examples/processed/macvlan-rdma-shared/20-ippool-PowerEdge-XE9680-H200.yaml" language="yaml" title={false} />
 
 ```bash
-kubectl apply -f macvlannetwork.yaml
+kubectl apply -f 20-ippool-PowerEdge-XE9680-H200.yaml
 ```
 
-**Step 4**: Deploy test workload
+**Step 4**: Create MacvlanNetwork resources
 
-<Code src="../../examples/processed/macvlan-rdma-shared/40-pod.yaml" language="yaml" title={false} />
+<Code src="../../examples/processed/macvlan-rdma-shared/30-macvlannetwork-PowerEdge-XE9680-H200.yaml" language="yaml" title={false} />
 
 ```bash
-kubectl apply -f pod.yaml
+kubectl apply -f 30-macvlannetwork-PowerEdge-XE9680-H200.yaml
 ```
 
-Verify the deployment:
+**Step 5**: Enable the Maintenance Operator
+
+This example applies a `NicConfigurationTemplate`. The [Quick Start Helm install](/quick-start/quick-start-k8s#install-network-operator-helm-chart) leaves `maintenanceOperator.enabled` at its default `false`. Enable it before the template. NIC configuration changes that require node maintenance cannot finish without it.
 
 ```bash
-kubectl exec -it macvlan-test-pod -- ip addr show
-kubectl exec -it macvlan-test-pod -- ibv_devinfo
+helm upgrade network-operator nvidia/network-operator \
+  -n nvidia-network-operator \
+  --reuse-values \
+  --version ${network_operator_version} \
+  --set maintenanceOperator.enabled=true
+```
+
+**Step 6**: Create the NIC configuration template
+
+<Code src="../../examples/processed/macvlan-rdma-shared/30-nicconfigurationtemplate-PowerEdge-XE9680-H200.yaml" language="yaml" title={false} />
+
+```bash
+kubectl apply -f 30-nicconfigurationtemplate-PowerEdge-XE9680-H200.yaml
+```
+
+**Step 7**: Deploy the example DaemonSet
+
+<Code src="../../examples/processed/macvlan-rdma-shared/40-example-daemonset-PowerEdge-XE9680-H200.yaml" language="yaml" title={false} />
+
+```bash
+kubectl apply -f 40-example-daemonset-PowerEdge-XE9680-H200.yaml
+```
+
+**Step 8**: Verify the deployment
+
+```bash
+kubectl -n default get daemonset macvlan-test-poweredge-xe9680-h200
+kubectl -n default get pods -l app=macvlan-test-poweredge-xe9680-h200
+```
+
+Run connectivity checks with the same bundle. You are still in `deployment/network-operator`, so the bundle directory, `deployment`, is the parent directory:
+
+```bash
+l8k validate --deployment-files ..
 ```
 
 **Complete Configuration**

@@ -45,7 +45,8 @@ HELM_CHART_VERSION ?= 24.4.1
 NGC_HELM_CHART_URL ?= https://helm.ngc.nvidia.com/nvidia/charts/network-operator-${HELM_CHART_VERSION}.tgz
 HELM_CHART_PATH ?=
 
-# Examples build directory for processed YAML files
+# Quick-start YAML rendered by hack/render-quick-start-examples.sh. The pages
+# include these files with <Code src="../../examples/processed/...">.
 EXAMPLES_BUILD_DIR = examples/processed
 
 $(BUILDDIR) $(TOOLSDIR) $(HELM_CHART_DEP_ROOT) $(CRD_API_DEP_ROOT) $(NIC_CONF_CRD_API_DEP_ROOT) $(EXAMPLES_BUILD_DIR): ; $(info Creating directory $@...)
@@ -195,33 +196,12 @@ nic-conf-docs: nic-conf-api-docs-versioned fetch-config-docs fetch-nic-conf-exam
 	@echo "Generated all NIC Configuration Operator documentation"
 
 .PHONY: process-examples
-process-examples: | $(EXAMPLES_BUILD_DIR)
-	@echo "Processing YAML examples with version substitutions..."
-	@# Generate sed script from all variables in vars.yml
-	@sed -n 's/^  \([a-z0-9_]*\): "\(.*\)"$$/s@{{\1}}@\2@g/p' docs/common/vars.yml > /tmp/vars.sed
-	@find examples/templates -name "*.yaml" -type f | while read -r file; do \
-		echo "Processing $$file"; \
-		relative_path=$$(echo "$$file" | sed 's|^examples/templates/||'); \
-		output_dir="$(EXAMPLES_BUILD_DIR)/$$(dirname "$$relative_path")"; \
-		mkdir -p "$$output_dir"; \
-		sed -f /tmp/vars.sed "$$file" > "$(EXAMPLES_BUILD_DIR)/$$relative_path"; \
-	done
-	@rm -f /tmp/vars.sed
-	@echo "Generating complete configuration files..."
-	@# Generate complete.yaml files by concatenating numbered files in order
-	@find $(EXAMPLES_BUILD_DIR) -mindepth 1 -maxdepth 1 -type d | while read -r dir; do \
-		echo "Creating complete.yaml for $$(basename "$$dir")"; \
-		complete_file="$$dir/complete.yaml"; \
-		> "$$complete_file"; \
-		find "$$dir" -name "[0-9]*-*.yaml" | sort | while read -r numbered_file; do \
-			cat "$$numbered_file" >> "$$complete_file"; \
-			echo "" >> "$$complete_file"; \
-			echo "---" >> "$$complete_file"; \
-		done; \
-		if [ -s "$$complete_file" ]; then \
-			sed -i '$$d' "$$complete_file"; \
-		fi; \
-	done
+process-examples:
+	@# Launch Kit is pinned to k8s_launch_kit_version from docs/common/vars.yml so
+	@# the examples match the documented release. Set L8K_VERSION to override it,
+	@# or L8K_VERSION= (empty) to install the latest release.
+	L8K_VERSION="$${L8K_VERSION-$(call docs-var,k8s_launch_kit_version)}" \
+		hack/render-quick-start-examples.sh $(CURDIR)/$(EXAMPLES_BUILD_DIR)
 
 .PHONY: generate-docs-versions-var
 generate-docs-versions-var: | $(BUILDDIR)
@@ -230,7 +210,11 @@ generate-docs-versions-var: | $(BUILDDIR)
 	cd hack/release && go run release.go --with-sha256 --releaseDefaults $(CURDIR)/build/release.yaml --templateDir ./templates/image-sha256  --outputDir ../../docs/advanced/
 
 .PHONY: release-build
-release-build: api-docs helm-docs generate-docs-versions-var nic-conf-docs process-examples
+release-build: api-docs helm-docs generate-docs-versions-var nic-conf-docs
+	@# The quick-start examples come from the latest Kubernetes Launch Kit, which
+	@# may not know a brand-new release yet. Do not fail the whole release build
+	@# for that: the script leaves the committed examples untouched when it fails.
+	@$(MAKE) process-examples || echo "::warning::Quick-start examples were not regenerated; run 'make process-examples' once Kubernetes Launch Kit supports this release."
 	@echo "Completed release build with all documentation targets"
 
 # Fern site. Pages reference docs/common/vars.yml as ${name} and Fern resolves
@@ -247,6 +231,13 @@ docs-check:
 .PHONY: docs-tool-test
 docs-tool-test:
 	go test hack/fern/add_version.go hack/fern/add_version_test.go
+
+# Tests of hack/enable_firmware_reset.py, the helper that
+# hack/render-quick-start-examples.sh runs on the GB200 NicClusterPolicy. Needs
+# Python 3 only.
+.PHONY: docs-script-test
+docs-script-test:
+	python3 -m unittest discover -s hack -p 'test_*.py'
 
 # Local preview on http://localhost:3000 (NVIDIA theme needs FERN_TOKEN or 'fern login').
 # Restart it after editing docs/common/vars.yml or fern/docs.yml.
