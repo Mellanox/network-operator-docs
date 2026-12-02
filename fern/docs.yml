@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://schema.buildwithfern.dev/docs-yml.json
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Pages reference shared values with a dollar sign and braces. Fern fills them in from
+# docs/common/vars.yml (see `profiles` below), so this directory builds as it is:
+# run the Fern CLI from the repository root (make docs-check / docs-preview).
+
+instances:
+  - url: nvidia-network-operator.docs.buildwithfern.com/networking/network-operator
+    custom-domain: docs.nvidia.com/networking/network-operator
+    multi-source: true
+
+title: NVIDIA Network Operator
+
+global-theme: nvidia
+
+navbar-links:
+  - type: github
+    value: https://github.com/Mellanox/network-operator
+
+logo:
+  right-text: Network Operator
+
+redirects: ./redirects.yml
+
+profiles:
+  default:
+    vars: ../docs/common/vars.yml
+
+versions:
+  # Fern's production generate step treats a variable reference in this file as an
+  # environment variable, so the display name and slug are written out.
+  - display-name: "24.7.0"
+    path: ../docs/index.yml
+    slug: "v24.7.0"
+    profile: default
