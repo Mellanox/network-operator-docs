@@ -1,0 +1,388 @@
+---
+title: "Network Operator API reference v1alpha1"
+---
+
+{/*
+  SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+*/}
+
+Packages:
+
+- [mellanox.com/v1alpha1](#mellanoxcomv1alpha1)
+
+## mellanox.com/v1alpha1
+
+Package v1alpha1 contains API Schema definitions for the mellanox.com v1alpha1 API group
+
+Resource Types:
+
+### AppliedState
+
+(*Appears on:* [HostDeviceNetworkStatus](#hostdevicenetworkstatus), [NicClusterPolicyStatus](#nicclusterpolicystatus))
+
+AppliedState defines a finer-grained view of the observed state of NicClusterPolicy
+
+| Field | Description |
+| --- | --- |
+| `name`<br /> string | Name of the deployed component this state refers to |
+| `state`<br /> [State](#state-string-alias) | The state of the deployed component. (“ready”, “notReady”, “ignore”, “error”) |
+| `message`<br /> string | Message is a human readable message indicating details about why the state is in this condition |
+
+### ConfigMapNameReference
+
+(*Appears on:* [OFEDDriverSpec](#ofeddriverspec))
+
+ConfigMapNameReference references a config map in a specific namespace. The namespace must be specified at the point of use.
+
+| Field | Description |
+| --- | --- |
+| `name`<br /> string | Name of the ConfigMap |
+
+### DOCATelemetryServiceConfig
+
+(*Appears on:* [DOCATelemetryServiceSpec](#docatelemetryservicespec))
+
+DOCATelemetryServiceConfig contains configuration for the DOCATelemetryService.
+
+| Field | Description |
+| --- | --- |
+| `fromConfigMap`<br /> string | *(Optional)* <br />FromConfigMap sets the configMap the DOCATelemetryService gets its configuration from. The ConfigMap must be in the same namespace as the NICClusterPolicy. |
+
+### DOCATelemetryServiceSpec
+
+(*Appears on:* [NicClusterPolicySpec](#nicclusterpolicyspec))
+
+DOCATelemetryServiceSpec is the configuration for DOCA Telemetry Service.
+
+| Field | Description |
+| --- | --- |
+| `ImageSpec`<br /> [ImageSpec](#imagespec) | Image information for DOCA Telemetry Service |
+| `config`<br /> [DOCATelemetryServiceConfig](#docatelemetryserviceconfig) | *(Optional)* <br />Config contains custom config for the DOCATelemetryService. If set no default config will be deployed. |
+
+### DevicePluginSpec
+
+(*Appears on:* [NicClusterPolicySpec](#nicclusterpolicyspec))
+
+DevicePluginSpec describes configuration options for device plugin 1. Image information for device plugin 2. Device plugin configuration
+
+| Field | Description |
+| --- | --- |
+| `ImageSpecWithConfig`<br /> [ImageSpecWithConfig](#imagespecwithconfig) | Image information for the device plugin and optional configuration |
+| `useCdi`<br /> bool | Enables use of container device interface (CDI) NOTE: NVIDIA Network Operator does not configure container runtime to enable CDI. |
+
+### DrainSpec
+
+(*Appears on:* [DriverUpgradePolicySpec](#driverupgradepolicyspec))
+
+DrainSpec describes configuration for node drain during automatic upgrade
+
+| Field | Description |
+| --- | --- |
+| `enable`<br /> bool | *(Optional)* <br />Enable indicates if node draining is allowed during upgrade |
+| `force`<br /> bool | *(Optional)* <br />Force indicates if force draining is allowed |
+| `podSelector`<br /> string | *(Optional)* <br />PodSelector specifies a label selector to filter pods on the node that need to be drained For more details on label selectors, see: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/#label-selectors |
+| `timeoutSeconds`<br /> int | *(Optional)* <br />TimeoutSecond specifies the length of time in seconds to wait before giving up drain, zero means infinite |
+| `deleteEmptyDir`<br /> bool | *(Optional)* <br />DeleteEmptyDir indicates if should continue even if there are pods using emptyDir (local data that will be deleted when the node is drained) |
+
+### DriverUpgradePolicySpec
+
+(*Appears on:* [OFEDDriverSpec](#ofeddriverspec))
+
+DriverUpgradePolicySpec describes policy configuration for automatic upgrades
+
+| Field | Description |
+| --- | --- |
+| `autoUpgrade`<br /> bool | *(Optional)* <br />AutoUpgrade is a global switch for automatic upgrade feature if set to false all other options are ignored |
+| `maxParallelUpgrades`<br /> int | *(Optional)* <br />MaxParallelUpgrades indicates how many nodes can be upgraded in parallel 0 means no limit, all nodes will be upgraded in parallel |
+| `waitForCompletion`<br /> [WaitForCompletionSpec](#waitforcompletionspec) | The configuration for waiting on pods completions |
+| `drain`<br /> [DrainSpec](#drainspec) | The configuration for node drain during automatic upgrade |
+| `safeLoad`<br /> bool | *(Optional)* <br />SafeLoad turn on safe driver loading (cordon and drain the node before loading the driver) |
+
+### HostDeviceNetwork
+
+HostDeviceNetwork is the Schema for the hostdevicenetworks API
+
+| Field | Description |
+| --- | --- |
+| `metadata`<br /> [Kubernetes meta/v1.Object Meta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#objectmeta-v1-meta) | Refer to the Kubernetes API documentation for the fields of the `metadata` field. |
+| `spec`<br /> [HostDeviceNetworkSpec](#hostdevicenetworkspec) | Defines the desired state of HostDeviceNetwork |
+| `status`<br /> [HostDeviceNetworkStatus](#hostdevicenetworkstatus) | Defines the observed state of HostDeviceNetwork |
+
+### HostDeviceNetworkSpec
+
+(*Appears on:* [HostDeviceNetwork](#hostdevicenetwork))
+
+HostDeviceNetworkSpec defines the desired state of HostDeviceNetwork
+
+| Field | Description |
+| --- | --- |
+| `networkNamespace`<br /> string | Namespace of the NetworkAttachmentDefinition custom resource |
+| `resourceName`<br /> string | Host device resource pool name |
+| `ipam`<br /> string | IPAM configuration to be used for this network |
+
+### HostDeviceNetworkStatus
+
+(*Appears on:* [HostDeviceNetwork](#hostdevicenetwork))
+
+HostDeviceNetworkStatus defines the observed state of HostDeviceNetwork
+
+| Field | Description |
+| --- | --- |
+| `state`<br /> [State](#state-string-alias) | Reflects the state of the HostDeviceNetwork |
+| `hostDeviceNetworkAttachmentDef`<br /> string | Network attachment definition generated from HostDeviceNetworkSpec |
+| `reason`<br /> string | Informative string in case the observed state is error |
+| `appliedStates`<br /> [[]AppliedState](#appliedstate) | AppliedStates provide a finer view of the observed state |
+
+### IBKubernetesSpec
+
+(*Appears on:* [NicClusterPolicySpec](#nicclusterpolicyspec))
+
+IBKubernetesSpec describes configuration options for ib-kubernetes
+
+| Field | Description |
+| --- | --- |
+| `ImageSpec`<br /> [ImageSpec](#imagespec) | Image information for ib-kubernetes |
+| `periodicUpdateSeconds`<br /> int | *(Optional)* <br />Interval of updates in seconds |
+| `pKeyGUIDPoolRangeStart`<br /> string | The first guid in the pool |
+| `pKeyGUIDPoolRangeEnd`<br /> string | The last guid in the pool |
+| `ufmSecret`<br /> string | Secret containing credentials to UFM service |
+
+### IPoIBNetwork
+
+IPoIBNetwork is the Schema for the ipoibnetworks API
+
+| Field | Description |
+| --- | --- |
+| `metadata`<br /> [Kubernetes meta/v1.Object Meta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#objectmeta-v1-meta) | Refer to the Kubernetes API documentation for the fields of the `metadata` field. |
+| `spec`<br /> [IPoIBNetworkSpec](#ipoibnetworkspec) | Defines the desired state of IPoIBNetwork |
+| `status`<br /> [IPoIBNetworkStatus](#ipoibnetworkstatus) | Defines the observed state of IPoIBNetwork |
+
+### IPoIBNetworkSpec
+
+(*Appears on:* [IPoIBNetwork](#ipoibnetwork))
+
+IPoIBNetworkSpec defines the desired state of IPoIBNetwork
+
+| Field | Description |
+| --- | --- |
+| `networkNamespace`<br /> string | Namespace of the NetworkAttachmentDefinition custom resource |
+| `master`<br /> string | Name of the host interface to enslave. Defaults to default route interface |
+| `ipam`<br /> string | IPAM configuration to be used for this network. |
+
+### IPoIBNetworkStatus
+
+(*Appears on:* [IPoIBNetwork](#ipoibnetwork))
+
+IPoIBNetworkStatus defines the observed state of IPoIBNetwork
+
+| Field | Description |
+| --- | --- |
+| `state`<br /> [State](#state-string-alias) | Reflects the state of the IPoIBNetwork |
+| `ipoibNetworkAttachmentDef`<br /> string | Network attachment definition generated from IPoIBNetworkSpec |
+| `reason`<br /> string | Informative string in case the observed state is error |
+
+### ImageSpec
+
+(*Appears on:* [DOCATelemetryServiceSpec](#docatelemetryservicespec), [IBKubernetesSpec](#ibkubernetesspec), [ImageSpecWithConfig](#imagespecwithconfig), [NICFeatureDiscoverySpec](#nicfeaturediscoveryspec), [NVIPAMSpec](#nvipamspec), [OFEDDriverSpec](#ofeddriverspec), [SecondaryNetworkSpec](#secondarynetworkspec))
+
+ImageSpec Contains container image specifications
+
+| Field | Description |
+| --- | --- |
+| `image`<br /> string | Name of the image |
+| `repository`<br /> string | Address of the registry that stores the image |
+| `version`<br /> string | Version of the image to use |
+| `imagePullSecrets`<br /> []string | *(Optional)* <br />ImagePullSecrets is an optional list of references to secrets in the same namespace to use for pulling the image |
+| `containerResources`<br /> [[]ResourceRequirements](#resourcerequirements) | ResourceRequirements describes the compute resource requirements |
+
+### ImageSpecWithConfig
+
+(*Appears on:* [DevicePluginSpec](#devicepluginspec), [MultusSpec](#multusspec))
+
+ImageSpecWithConfig Contains ImageSpec and optional configuration
+
+| Field | Description |
+| --- | --- |
+| `ImageSpec`<br /> [ImageSpec](#imagespec) | Image information for the component |
+| `config`<br /> string | Configuration for the component as a string |
+
+### MacvlanNetwork
+
+MacvlanNetwork is the Schema for the macvlannetworks API
+
+| Field | Description |
+| --- | --- |
+| `metadata`<br /> [Kubernetes meta/v1.Object Meta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#objectmeta-v1-meta) | Refer to the Kubernetes API documentation for the fields of the `metadata` field. |
+| `spec`<br /> [MacvlanNetworkSpec](#macvlannetworkspec) | Defines the desired state of MacvlanNetworkSpec |
+| `status`<br /> [MacvlanNetworkStatus](#macvlannetworkstatus) | Defines the observed state of MacvlanNetwork |
+
+### MacvlanNetworkSpec
+
+(*Appears on:* [MacvlanNetwork](#macvlannetwork))
+
+MacvlanNetworkSpec defines the desired state of MacvlanNetwork
+
+| Field | Description |
+| --- | --- |
+| `networkNamespace`<br /> string | Namespace of the NetworkAttachmentDefinition custom resource |
+| `master`<br /> string | Name of the host interface to enslave. Defaults to default route interface |
+| `mode`<br /> string | Mode of interface one of “bridge”, “private”, “vepa”, “passthru” |
+| `mtu`<br /> int | MTU of interface to the specified value. 0 for master’s MTU |
+| `ipam`<br /> string | IPAM configuration to be used for this network. |
+
+### MacvlanNetworkStatus
+
+(*Appears on:* [MacvlanNetwork](#macvlannetwork))
+
+MacvlanNetworkStatus defines the observed state of MacvlanNetwork
+
+| Field | Description |
+| --- | --- |
+| `state`<br /> [State](#state-string-alias) | Reflects the state of the MacvlanNetwork |
+| `macvlanNetworkAttachmentDef`<br /> string | Network attachment definition generated from MacvlanNetworkSpec |
+| `reason`<br /> string | Informative string in case the observed state is error |
+
+### MultusSpec
+
+(*Appears on:* [SecondaryNetworkSpec](#secondarynetworkspec))
+
+MultusSpec describes configuration options for Multus CNI 1. Image information for Multus CNI 2. Multus CNI config if config is missing or empty then multus config will be automatically generated from the CNI configuration file of the master plugin (the first file in lexicographical order in cni-conf-dir)
+
+| Field | Description |
+| --- | --- |
+| `ImageSpecWithConfig`<br /> [ImageSpecWithConfig](#imagespecwithconfig) | Image information for Multus and optional configuration |
+
+### NICFeatureDiscoverySpec
+
+(*Appears on:* [NicClusterPolicySpec](#nicclusterpolicyspec))
+
+NICFeatureDiscoverySpec describes configuration options for nic-feature-discovery
+
+| Field | Description |
+| --- | --- |
+| `ImageSpec`<br /> [ImageSpec](#imagespec) | Image information for nic-feature-discovery |
+
+### NVIPAMSpec
+
+(*Appears on:* [NicClusterPolicySpec](#nicclusterpolicyspec))
+
+NVIPAMSpec describes configuration options for nv-ipam 1. Image information for nv-ipam 2. Configuration for nv-ipam
+
+| Field | Description |
+| --- | --- |
+| `enableWebhook`<br /> bool | Enable deployment of the validation webhook |
+| `ImageSpec`<br /> [ImageSpec](#imagespec) | Image information for nv-ipam |
+
+### NicClusterPolicy
+
+NicClusterPolicy is the Schema for the nicclusterpolicies API
+
+| Field | Description |
+| --- | --- |
+| `metadata`<br /> [Kubernetes meta/v1.Object Meta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#objectmeta-v1-meta) | Refer to the Kubernetes API documentation for the fields of the `metadata` field. |
+| `spec`<br /> [NicClusterPolicySpec](#nicclusterpolicyspec) | Defines the desired state of NicClusterPolicy |
+| `status`<br /> [NicClusterPolicyStatus](#nicclusterpolicystatus) | Defines the observed state of NicClusterPolicy |
+
+### NicClusterPolicySpec
+
+(*Appears on:* [NicClusterPolicy](#nicclusterpolicy))
+
+NicClusterPolicySpec defines the desired state of NicClusterPolicy
+
+| Field | Description |
+| --- | --- |
+| `ofedDriver`<br /> [OFEDDriverSpec](#ofeddriverspec) | OFEDDriver is a specialized driver for NVIDIA NICs which can replace the inbox driver that comes with an OS. See https://network.nvidia.com/support/mlnx-ofed-matrix/ |
+| `rdmaSharedDevicePlugin`<br /> [DevicePluginSpec](#devicepluginspec) | RdmaSharedDevicePlugin manages support IB and RoCE HCAs through the Kubernetes device plugin framework. The config field is a json representation of the RDMA shared device plugin configuration. See https://github.com/Mellanox/k8s-rdma-shared-dev-plugin |
+| `sriovDevicePlugin`<br /> [DevicePluginSpec](#devicepluginspec) | SriovDevicePlugin manages SRIOV through the Kubernetes device plugin framework. The config field is a json representation of the RDMA shared device plugin configuration. See https://github.com/k8snetworkplumbingwg/sriov-network-device-plugin |
+| `ibKubernetes`<br /> [IBKubernetesSpec](#ibkubernetesspec) | IBKubernetes provides a daemon that works in conjunction with the SR-IOV Network Device Plugin. It acts on Kubernetes pod object changes and reads the pod’s network annotation. From there it fetches the corresponding network CRD and reads the PKey. This is done in order to add the newly generated GUID or the predefined GUID in the GUID field of the CRD. This is then passed in cni-args to that PKey for pods with mellanox.infiniband.app annotation. See: https://github.com/Mellanox/ib-kubernetes |
+| `secondaryNetwork`<br /> [SecondaryNetworkSpec](#secondarynetworkspec) | SecondaryNetwork Specifies components to deploy in order to facilitate a secondary network in Kubernetes. It consists of the following optionally deployed components: - Multus-CNI: Delegate CNI plugin to support secondary networks in Kubernetes - CNI plugins: Currently only containernetworking-plugins is supported - IPAM CNI: Currently only Whereabout IPAM CNI is supported as a part of the secondaryNetwork section. - IPoIB CNI: Allows the user to create IPoIB child link and move it to the pod |
+| `nvIpam`<br /> [NVIPAMSpec](#nvipamspec) | NvIpam is an IPAM provider that dynamically assigns IP addresses with speed and performance in mind. Note: NvIPam requires certificate management e.g. cert-manager or OpenShift cert management. See https://github.com/Mellanox/nvidia-k8s-ipam |
+| `nicFeatureDiscovery`<br /> [NICFeatureDiscoverySpec](#nicfeaturediscoveryspec) | NicFeatureDiscovery works with NodeFeatureDiscovery to expose information about NVIDIA NICs. https://github.com/Mellanox/nic-feature-discovery |
+| `docaTelemetryService`<br /> [DOCATelemetryServiceSpec](#docatelemetryservicespec) | DOCATelemetryService exposes telemetry from NVIDIA networking components to prometheus. See: https://docs.nvidia.com/doca/sdk/nvidia+doca+telemetry+service+guide/index.html |
+| `nodeAffinity`<br /> [Kubernetes core/v1.NodeAffinity](https://godoc.org/k8s.io/api/core/v1#NodeAffinity) | NodeAffinity rules to inject to the DaemonSets objects that are managed by the operator |
+| `tolerations`<br /> [[]Kubernetes core/v1.Toleration](https://godoc.org/k8s.io/api/core/v1#Toleration) | Tolerations to inject to the DaemonSets objects that are managed by the operator |
+
+### NicClusterPolicyStatus
+
+(*Appears on:* [NicClusterPolicy](#nicclusterpolicy))
+
+NicClusterPolicyStatus defines the observed state of NicClusterPolicy
+
+| Field | Description |
+| --- | --- |
+| `state`<br /> [State](#state-string-alias) | Reflects the current state of the cluster policy |
+| `reason`<br /> string | Informative string in case the observed state is error |
+| `appliedStates`<br /> [[]AppliedState](#appliedstate) | AppliedStates provide a finer view of the observed state |
+
+### OFEDDriverSpec
+
+(*Appears on:* [NicClusterPolicySpec](#nicclusterpolicyspec))
+
+OFEDDriverSpec describes configuration options for OFED driver
+
+| Field | Description |
+| --- | --- |
+| `ImageSpec`<br /> [ImageSpec](#imagespec) | Image information for ofed driver container |
+| `startupProbe`<br /> [PodProbeSpec](#podprobespec) | Pod startup probe settings |
+| `livenessProbe`<br /> [PodProbeSpec](#podprobespec) | Pod liveness probe settings |
+| `readinessProbe`<br /> [PodProbeSpec](#podprobespec) | Pod readiness probe settings |
+| `env`<br /> [[]Kubernetes core/v1.EnvVar](https://godoc.org/k8s.io/api/core/v1#EnvVar) | List of environment variables to set in the OFED container. |
+| `upgradePolicy`<br /> [DriverUpgradePolicySpec](#driverupgradepolicyspec) | Ofed auto-upgrade settings |
+| `certConfig`<br /> [ConfigMapNameReference](#configmapnamereference) | Optional: Custom TLS certificates configuration for driver container |
+| `repoConfig`<br /> [ConfigMapNameReference](#configmapnamereference) | Optional: Custom package repository configuration for OFED container |
+| `terminationGracePeriodSeconds`<br /> int64 | *(Optional)* <br />TerminationGracePeriodSeconds specifies the length of time in seconds to wait before killing the OFED pod on termination |
+| `forcePrecompiled`<br /> bool | *(Optional)* <br />ForcePrecompiled specifies if only MOFED precompiled images are allowed If set to false and precompiled image does not exists, MOFED drivers will be compiled on Nodes If set to true and precompiled image does not exists, OFED state will be Error. |
+
+### PodProbeSpec
+
+(*Appears on:* [OFEDDriverSpec](#ofeddriverspec))
+
+PodProbeSpec describes a pod probe.
+
+| Field | Description |
+| --- | --- |
+| `initialDelaySeconds`<br /> int | Number of seconds after the container has started before the probe is initiated |
+| `periodSeconds`<br /> int | How often (in seconds) to perform the probe |
+
+### ResourceRequirements
+
+(*Appears on:* [ImageSpec](#imagespec))
+
+ResourceRequirements describes the compute resource requirements.
+
+| Field | Description |
+| --- | --- |
+| `name`<br /> string | Name of the container the requirements are set for |
+| `limits`<br /> [Kubernetes core/v1.ResourceList](https://godoc.org/k8s.io/api/core/v1#ResourceList) | *(Optional)* <br />Limits describes the maximum amount of compute resources allowed. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/ |
+| `requests`<br /> [Kubernetes core/v1.ResourceList](https://godoc.org/k8s.io/api/core/v1#ResourceList) | *(Optional)* <br />Requests describes the minimum amount of compute resources required. If Requests is omitted for a container, it defaults to Limits if that is explicitly specified, otherwise to an implementation-defined value. Requests cannot exceed Limits. More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/ |
+
+### SecondaryNetworkSpec
+
+(*Appears on:* [NicClusterPolicySpec](#nicclusterpolicyspec))
+
+SecondaryNetworkSpec describes configuration options for secondary network
+
+| Field | Description |
+| --- | --- |
+| `multus`<br /> [MultusSpec](#multusspec) | Image and configuration information for multus |
+| `cniPlugins`<br /> [ImageSpec](#imagespec) | Image information for CNI plugins |
+| `ipoib`<br /> [ImageSpec](#imagespec) | Image information for IPoIB CNI |
+| `ipamPlugin`<br /> [ImageSpec](#imagespec) | Image information for IPAM plugin |
+
+### State (`string` alias)
+
+(*Appears on:* [AppliedState](#appliedstate), [HostDeviceNetworkStatus](#hostdevicenetworkstatus), [IPoIBNetworkStatus](#ipoibnetworkstatus), [MacvlanNetworkStatus](#macvlannetworkstatus), [NicClusterPolicyStatus](#nicclusterpolicystatus))
+
+State represents reconcile state of the system.
+
+### WaitForCompletionSpec
+
+(*Appears on:* [DriverUpgradePolicySpec](#driverupgradepolicyspec))
+
+WaitForCompletionSpec describes the configuration for waiting on pods completions
+
+| Field | Description |
+| --- | --- |
+| `podSelector`<br /> string | *(Optional)* <br />PodSelector specifies a label selector for the pods to wait for completion For more details on label selectors, see: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/#label-selectors |
+| `timeoutSeconds`<br /> int | *(Optional)* <br />TimeoutSecond specifies the length of time in seconds to wait before giving up on pod termination, zero means infinite |
