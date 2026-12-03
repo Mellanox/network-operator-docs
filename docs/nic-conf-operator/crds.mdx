@@ -1,0 +1,256 @@
+---
+title: "Network Operator API reference v1alpha1"
+---
+
+{/*
+  SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+*/}
+
+Packages:
+
+- [configuration.net.nvidia.com/v1alpha1](#configurationnetnvidiacomv1alpha1)
+
+## configuration.net.nvidia.com/v1alpha1
+
+Package v1alpha1 contains API Schema definitions for the configuration.net v1alpha1 API group
+
+Resource Types:
+
+### ConfigurationTemplateSpec
+
+(*Appears on:* [NicConfigurationTemplateSpec](#nicconfigurationtemplatespec), [NicDeviceConfigurationSpec](#nicdeviceconfigurationspec))
+
+ConfigurationTemplateSpec is a set of configurations for the NICs
+
+| Field | Description |
+| --- | --- |
+| `numVfs`<br /> int | Number of VFs to be configured |
+| `linkType`<br /> [LinkTypeEnum](#linktypeenum-string-alias) | LinkType to be configured, Ethernet\|Infiniband |
+| `pciPerformanceOptimized`<br /> [PciPerformanceOptimizedSpec](#pciperformanceoptimizedspec) | PCI performance optimization settings |
+| `roceOptimized`<br /> [RoceOptimizedSpec](#roceoptimizedspec) | RoCE optimization settings |
+| `gpuDirectOptimized`<br /> [GpuDirectOptimizedSpec](#gpudirectoptimizedspec) | GPU Direct optimization settings |
+
+### FirmwareTemplateSpec
+
+(*Appears on:* [NicDeviceSpec](#nicdevicespec), [NicFirmwareTemplateSpec](#nicfirmwaretemplatespec))
+
+FirmwareTemplateSpec specifies a FW update policy for a given FW source ref
+
+| Field | Description |
+| --- | --- |
+| `nicFirmwareSourceRef`<br /> string | NicFirmwareSourceRef refers to existing NicFirmwareSource CR on where to get the FW from |
+| `updatePolicy`<br /> string | UpdatePolicy indicates whether the operator needs to validate installed FW or upgrade it |
+
+### GpuDirectOptimizedSpec
+
+(*Appears on:* [ConfigurationTemplateSpec](#configurationtemplatespec))
+
+GpuDirectOptimizedSpec specifies GPU Direct optimization settings
+
+| Field | Description |
+| --- | --- |
+| `enabled`<br /> bool | Optimize GPU Direct |
+| `env`<br /> string | GPU direct environment, e.g. Baremetal |
+
+### LinkTypeEnum (`string` alias)
+
+(*Appears on:* [ConfigurationTemplateSpec](#configurationtemplatespec))
+
+LinkTypeEnum described the link type (Ethernet / Infiniband)
+
+### NicConfigurationTemplate
+
+NicConfigurationTemplate is the Schema for the nicconfigurationtemplates API
+
+| Field | Description |
+| --- | --- |
+| `metadata`<br /> [Kubernetes meta/v1.ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#objectmeta-v1-meta) | Refer to the Kubernetes API documentation for the fields of the `metadata` field. |
+| `spec`<br /> [NicConfigurationTemplateSpec](#nicconfigurationtemplatespec) | Defines the desired state of NICs |
+| `status`<br /> [NicTemplateStatus](#nictemplatestatus) | Defines the observed state of NicConfigurationTemplate |
+
+### NicConfigurationTemplateSpec
+
+(*Appears on:* [NicConfigurationTemplate](#nicconfigurationtemplate))
+
+NicConfigurationTemplateSpec defines the desired state of NicConfigurationTemplate
+
+| Field | Description |
+| --- | --- |
+| `nodeSelector`<br /> map[string]string | NodeSelector contains labels required on the node. When empty, the template will be applied to matching devices on all nodes. |
+| `nicSelector`<br /> [NicSelectorSpec](#nicselectorspec) | NIC selector configuration |
+| `resetToDefault`<br /> bool | *(Optional)* <br />ResetToDefault specifies whether node agent needs to perform a reset flow The following operations will be performed: \* Nvconfig reset of all non-volatile configurations - Mstconfig -d reset for each PF - Mstconfig -d set ADVANCED_PCI_SETTINGS=1 \* Node reboot - Applies new NIC NV config - Will undo any runtime configuration previously performed for the device/driver |
+| `template`<br /> [ConfigurationTemplateSpec](#configurationtemplatespec) | Configuration template to be applied to matching devices |
+
+### NicDevice
+
+NicDevice is the Schema for the nicdevices API
+
+| Field | Description |
+| --- | --- |
+| `metadata`<br /> [Kubernetes meta/v1.ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#objectmeta-v1-meta) | Refer to the Kubernetes API documentation for the fields of the `metadata` field. |
+| `spec`<br /> [NicDeviceSpec](#nicdevicespec) |  |
+| `status`<br /> [NicDeviceStatus](#nicdevicestatus) |  |
+
+### NicDeviceConfigurationSpec
+
+(*Appears on:* [NicDeviceSpec](#nicdevicespec))
+
+NicDeviceConfigurationSpec contains desired configuration of the NIC
+
+| Field | Description |
+| --- | --- |
+| `resetToDefault`<br /> bool | ResetToDefault specifies whether node agent needs to perform a reset flow. In NIC Configuration Operator template v0.1.14 BF2/BF3 DPUs (not SuperNics) FW reset flow isn’t supported. The following operations will be performed: \* Nvconfig reset of all non-volatile configurations - Mstconfig -d reset for each PF - Mstconfig -d set ADVANCED_PCI_SETTINGS=1 \* Node reboot - Applies new NIC NV config - Will undo any runtime configuration previously performed for the device/driver |
+| `template`<br /> [ConfigurationTemplateSpec](#configurationtemplatespec) | Configuration template applied from the NicConfigurationTemplate CR |
+
+### NicDevicePortSpec
+
+(*Appears on:* [NicDeviceStatus](#nicdevicestatus))
+
+NicDevicePortSpec describes the ports of the NIC
+
+| Field | Description |
+| --- | --- |
+| `pci`<br /> string | PCI is a PCI address of the port, e.g. 0000:3b:00.0 |
+| `networkInterface`<br /> string | NetworkInterface is the name of the network interface for this port, e.g. eth1 |
+| `rdmaInterface`<br /> string | RdmaInterface is the name of the rdma interface for this port, e.g. mlx5_1 |
+
+### NicDeviceSpec
+
+(*Appears on:* [NicDevice](#nicdevice))
+
+NicDeviceSpec defines the desired state of NicDevice
+
+| Field | Description |
+| --- | --- |
+| `configuration`<br /> [NicDeviceConfigurationSpec](#nicdeviceconfigurationspec) | Configuration specifies the configuration requested by NicConfigurationTemplate |
+| `firmware`<br /> [FirmwareTemplateSpec](#firmwaretemplatespec) | Firmware specifies the fw upgrade policy requested by NicFirmwareTemplate |
+
+### NicDeviceStatus
+
+(*Appears on:* [NicDevice](#nicdevice))
+
+NicDeviceStatus defines the observed state of NicDevice
+
+| Field | Description |
+| --- | --- |
+| `node`<br /> string | Node where the device is located |
+| `type`<br /> string | Type of device, e.g. ConnectX7 |
+| `serialNumber`<br /> string | Serial number of the device, e.g. MT2116X09299 |
+| `partNumber`<br /> string | Part number of the device, e.g. MCX713106AEHEA_QP1 |
+| `psid`<br /> string | Product Serial ID of the device, e.g. MT_0000000221 |
+| `firmwareVersion`<br /> string | Firmware version currently installed on the device, e.g. 22.31.1014 |
+| `ports`<br /> [[]NicDevicePortSpec](#nicdeviceportspec) | List of ports for the device |
+| `conditions`<br /> [[]Kubernetes meta/v1.Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#condition-v1-meta) | List of conditions observed for the device |
+
+### NicFirmwareSource
+
+NicFirmwareSource is the Schema for the nicfirmwaresources API
+
+| Field | Description |
+| --- | --- |
+| `metadata`<br /> [Kubernetes meta/v1.ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#objectmeta-v1-meta) | Refer to the Kubernetes API documentation for the fields of the `metadata` field. |
+| `spec`<br /> [NicFirmwareSourceSpec](#nicfirmwaresourcespec) |  |
+| `status`<br /> [NicFirmwareSourceStatus](#nicfirmwaresourcestatus) |  |
+
+### NicFirmwareSourceSpec
+
+(*Appears on:* [NicFirmwareSource](#nicfirmwaresource))
+
+NicFirmwareSourceSpec represents a list of url sources for FW
+
+| Field | Description |
+| --- | --- |
+| `binUrlSources`<br /> []string | *(Optional)* <br />BinUrlSources represents a list of url sources for ConnectX Firmware |
+| `bfbUrlSource`<br /> string | *(Optional)* <br />BFBUrlSource represents a url source for BlueField Bundle |
+
+### NicFirmwareSourceStatus
+
+(*Appears on:* [NicFirmwareSource](#nicfirmwaresource))
+
+NicFirmwareSourceStatus represents the status of the FW from given sources, e.g. version available for PSIDs
+
+| Field | Description |
+| --- | --- |
+| `state`<br /> string | State represents the firmware processing state |
+| `reason`<br /> string | Reason shows an error message if occurred |
+| `binaryVersions`<br /> map[string][]string | Versions is a map of available FW binaries versions to PSIDs a PSID should have only a single FW version available for it |
+| `bfbVersions`<br /> map[string]string | BFBVersions represents the FW versions available in the provided BFB bundle |
+
+### NicFirmwareTemplate
+
+NicFirmwareTemplate is the Schema for the nicfirmwaretemplates API
+
+| Field | Description |
+| --- | --- |
+| `metadata`<br /> [Kubernetes meta/v1.ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.30/#objectmeta-v1-meta) | Refer to the Kubernetes API documentation for the fields of the `metadata` field. |
+| `spec`<br /> [NicFirmwareTemplateSpec](#nicfirmwaretemplatespec) |  |
+| `status`<br /> [NicTemplateStatus](#nictemplatestatus) |  |
+
+### NicFirmwareTemplateSpec
+
+(*Appears on:* [NicFirmwareTemplate](#nicfirmwaretemplate))
+
+NicFirmwareTemplateSpec defines the FW templates and node/nic selectors for it
+
+| Field | Description |
+| --- | --- |
+| `nodeSelector`<br /> map[string]string | NodeSelector contains labels required on the node. When empty, the template will be applied to matching devices on all nodes. |
+| `nicSelector`<br /> [NicSelectorSpec](#nicselectorspec) | NIC selector configuration |
+| `template`<br /> [FirmwareTemplateSpec](#firmwaretemplatespec) | Firmware update template |
+
+### NicSelectorSpec
+
+(*Appears on:* [NicConfigurationTemplateSpec](#nicconfigurationtemplatespec), [NicFirmwareTemplateSpec](#nicfirmwaretemplatespec))
+
+NicSelectorSpec is a desired configuration for NICs
+
+| Field | Description |
+| --- | --- |
+| `nicType`<br /> string | Type of the NIC to be selected, e.g. 101d,1015,a2d6 etc. |
+| `pciAddresses`<br /> []string | Array of PCI addresses to be selected, e.g. “0000:03:00.0” |
+| `serialNumbers`<br /> []string | Serial numbers of the NICs to be selected, e.g. MT2116X09299 |
+
+### NicTemplateStatus
+
+(*Appears on:* [NicConfigurationTemplate](#nicconfigurationtemplate), [NicFirmwareTemplate](#nicfirmwaretemplate))
+
+NicTemplateStatus defines the observed state of NicConfigurationTemplate and NicFirmwareTemplate
+
+| Field | Description |
+| --- | --- |
+| `nicDevices`<br /> []string | NicDevice CRs matching this configuration / firmware template |
+
+### PciPerformanceOptimizedSpec
+
+(*Appears on:* [ConfigurationTemplateSpec](#configurationtemplatespec))
+
+PciPerformanceOptimizedSpec specifies PCI performance optimization settings
+
+| Field | Description |
+| --- | --- |
+| `enabled`<br /> bool | Specifies whether to enable PCI performance optimization |
+| `maxAccOutRead`<br /> int | Specifies the PCIe Max Accumulative Outstanding read bytes |
+| `maxReadRequest`<br /> int | Specifies the size of a single PCI read request in bytes |
+
+### QosSpec
+
+(*Appears on:* [RoceOptimizedSpec](#roceoptimizedspec))
+
+QosSpec specifies Quality of Service settings
+
+| Field | Description |
+| --- | --- |
+| `trust`<br /> string | Trust mode for QoS settings, e.g. trust-dscp |
+| `pfc`<br /> string | Priority-based Flow Control configuration, e.g. “0,0,0,1,0,0,0,0” |
+
+### RoceOptimizedSpec
+
+(*Appears on:* [ConfigurationTemplateSpec](#configurationtemplatespec))
+
+RoceOptimizedSpec specifies RoCE optimization settings
+
+| Field | Description |
+| --- | --- |
+| `enabled`<br /> bool | Optimize RoCE |
+| `qos`<br /> [QosSpec](#qosspec) | Quality of Service settings |
