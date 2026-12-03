@@ -1,0 +1,212 @@
+---
+title: "Host Device Network with RDMA"
+---
+
+{/*
+  SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+*/}
+
+**Step 1**: Create NicClusterPolicy with host device support
+
+```yaml
+apiVersion: mellanox.com/v1alpha1
+kind: NicClusterPolicy
+metadata:
+  name: nic-cluster-policy
+spec:
+  sriovDevicePlugin:
+    image: sriov-network-device-plugin
+    repository: ${sriovnetop_sriov_device_plugin_repository}
+    version: ${sriovnetop_sriov_device_plugin_version}
+    config: |
+      {
+        "resourceList": [
+          {
+            "resourcePrefix": "nvidia.com",
+            "resourceName": "hostdev",
+            "selectors": {
+              "vendors": ["15b3"],
+              "isRdma": true
+            }
+          }
+        ]
+      }
+  nvIpam:
+    image: nvidia-k8s-ipam
+    repository: ${nvidia_ipam_repository}
+    version: ${nvidia_ipam_version}
+    imagePullSecrets: []
+    enableWebhook: false
+  secondaryNetwork:
+    cniPlugins:
+      image: plugins
+      repository: ${cni_plugins_repository}
+      version: ${cni_plugins_version}
+    multus:
+      image: multus-cni
+      repository: ${multus_repository}
+      version: ${multus_version}
+```
+
+```bash
+kubectl apply -f nicclusterpolicy.yaml
+```
+
+**Step 2**: Create IPPool for nv-ipam
+
+```yaml
+apiVersion: nv-ipam.nvidia.com/v1alpha1
+kind: IPPool
+metadata:
+  name: hostdev-pool
+  namespace: nvidia-network-operator
+spec:
+  subnet: 192.168.3.0/24
+  perNodeBlockSize: 50
+  gateway: 192.168.3.1
+```
+
+```bash
+kubectl apply -f ippool.yaml
+```
+
+**Step 3**: Create HostDeviceNetwork
+
+```yaml
+apiVersion: mellanox.com/v1alpha1
+kind: HostDeviceNetwork
+metadata:
+  name: hostdev-net
+spec:
+  networkNamespace: "default"
+  resourceName: "hostdev"
+  ipam: |
+    {
+      "type": "nv-ipam",
+      "poolName": "hostdev-pool"
+    }
+```
+
+```bash
+kubectl apply -f hostdevicenetwork.yaml
+```
+
+**Step 4**: Deploy test workload
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hostdev-test-pod
+  annotations:
+    k8s.v1.cni.cncf.io/networks: hostdev-net
+spec:
+  containers:
+  - name: test-container
+    image: mellanox/rping-test
+    command: ["/bin/bash", "-c", "sleep infinity"]
+    securityContext:
+      capabilities:
+        add: ["IPC_LOCK"]
+    resources:
+      requests:
+        nvidia.com/hostdev: '1'
+      limits:
+        nvidia.com/hostdev: '1'
+```
+
+```bash
+kubectl apply -f pod.yaml
+```
+
+Verify the deployment:
+
+```bash
+kubectl exec -it hostdev-test-pod -- lspci | grep Mellanox
+```
+
+**Complete Configuration**
+
+```yaml
+apiVersion: mellanox.com/v1alpha1
+kind: NicClusterPolicy
+metadata:
+  name: nic-cluster-policy
+spec:
+  sriovDevicePlugin:
+    image: sriov-network-device-plugin
+    repository: ${sriovnetop_sriov_device_plugin_repository}
+    version: ${sriovnetop_sriov_device_plugin_version}
+    config: |
+      {
+        "resourceList": [
+          {
+            "resourcePrefix": "nvidia.com",
+            "resourceName": "hostdev",
+            "selectors": {
+              "vendors": ["15b3"],
+              "isRdma": true
+            }
+          }
+        ]
+      }
+  nvIpam:
+    image: nvidia-k8s-ipam
+    repository: ${nvidia_ipam_repository}
+    version: ${nvidia_ipam_version}
+    imagePullSecrets: []
+    enableWebhook: false
+  secondaryNetwork:
+    cniPlugins:
+      image: plugins
+      repository: ${cni_plugins_repository}
+      version: ${cni_plugins_version}
+    multus:
+      image: multus-cni
+      repository: ${multus_repository}
+      version: ${multus_version}
+---
+apiVersion: nv-ipam.nvidia.com/v1alpha1
+kind: IPPool
+metadata:
+  name: hostdev-pool
+  namespace: nvidia-network-operator
+spec:
+  subnet: 192.168.3.0/24
+  perNodeBlockSize: 50
+  gateway: 192.168.3.1
+---
+apiVersion: mellanox.com/v1alpha1
+kind: HostDeviceNetwork
+metadata:
+  name: hostdev-net
+spec:
+  networkNamespace: "default"
+  resourceName: "hostdev"
+  ipam: |
+    {
+      "type": "nv-ipam",
+      "poolName": "hostdev-pool"
+    }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: hostdev-test-pod
+  annotations:
+    k8s.v1.cni.cncf.io/networks: hostdev-net
+spec:
+  containers:
+  - name: test-container
+    image: mellanox/rping-test
+    command: ["/bin/bash", "-c", "sleep infinity"]
+    securityContext:
+      capabilities:
+        add: ["IPC_LOCK"]
+    resources:
+      requests:
+        nvidia.com/hostdev: '1'
+      limits:
+        nvidia.com/hostdev: '1'
+```
