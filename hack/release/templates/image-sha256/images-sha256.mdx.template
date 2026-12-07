@@ -82,6 +82,16 @@ The followings tags are available for the above DOCA-OFED Driver container versi
 {{- end }}
 {{- end }}
 
+### Rocky Linux
+
+| Tags | Digest |
+| --- | --- |
+{{- range .Mofed.Shas }}
+{{- if hasSubstring "rocky" .Tags }}
+| {{ range $i, $t := .Tags }}{{ if $i }}<br />{{ end }}{{ $t }}{{ end }} | {{ .SHA256 }} |
+{{- end }}
+{{- end }}
+
 ## STIG FIPS Compliant DOCA-OFED Driver Container Images
 
 | Repository | Image Name | Version |
