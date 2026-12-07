@@ -208,28 +208,45 @@ func checkInvariants(t *testing.T, before, after string, r release) {
 		t.Errorf("no entry for %s after pinning %s", r.base, r.tag)
 	}
 
-	// The existing entries keep their relative order.
-	next := 0
-	for _, slug := range a.order {
-		if next < len(b.order) && slug == b.order[next] {
-			next++
+	// The entries without a ref (the unreleased docs entry) keep their order. The
+	// pinned entries are sorted on every run, so they may move, for example a
+	// pre-release that becomes GA, or a beta-first list that is put right; their
+	// order is checked below.
+	unpinned := func(p parsed) []string {
+		pinned := map[string]bool{}
+		for _, slug := range p.pinned {
+			pinned[slug] = true
 		}
+		var out []string
+		for _, slug := range p.order {
+			if !pinned[slug] {
+				out = append(out, slug)
+			}
+		}
+		return out
 	}
-	if next != len(b.order) {
-		t.Errorf("existing entries were reordered: before %v, after %v", b.order, a.order)
+	if want, got := unpinned(b), unpinned(a); !reflect.DeepEqual(want, got) {
+		t.Errorf("the entries without a ref were reordered: before %v, after %v", b.order, a.order)
 	}
-
-	// Pinned versions stay newest first.
+	// Pinned entries: the GA versions first, then the pre-releases, each group
+	// newest first. So the first entry is the newest GA, unless there is no GA.
 	var last semver
+	lastBeta := false
 	for i, slug := range a.pinned {
 		v, ok := parseVersion(slug)
 		if !ok {
 			t.Fatalf("pinned entry with slug %q is not a version", slug)
 		}
-		if i > 0 && !v.less(last) {
-			t.Errorf("pinned versions are not newest first: %v", a.pinned)
+		beta := strings.Contains(a.blocks[slug], "\n    availability: beta")
+		if i > 0 {
+			if lastBeta && !beta {
+				t.Errorf("a GA entry comes after a pre-release: %v", a.pinned)
+			}
+			if lastBeta == beta && !v.less(last) {
+				t.Errorf("pinned versions are not newest first within their group: %v", a.pinned)
+			}
 		}
-		last = v
+		last, lastBeta = v, beta
 	}
 }
 
@@ -310,9 +327,9 @@ func TestPin(t *testing.T) {
 			wantProfiles: []string{"v26_9_0"},
 		},
 		{
-			name:       "pre-release is added as beta",
+			name:       "pre-release goes after the GA versions, not first",
 			steps:      []step{{"v27.2.0-rc.1", shaA}},
-			wantPinned: []string{"v27.2.0", "v26.10.0", "v24.4.0"},
+			wantPinned: []string{"v26.10.0", "v24.4.0", "v27.2.0"},
 			wantBlocks: map[string]string{
 				"v27.2.0": entry("v27.2.0-rc.1", shaA, "v27.2.0", "beta", "v27_2_0"),
 			},
@@ -321,7 +338,7 @@ func TestPin(t *testing.T) {
 		{
 			name:       "second pre-release updates the same entry",
 			steps:      []step{{"v27.2.0-rc.1", shaA}, {"v27.2.0-rc.2", shaB}},
-			wantPinned: []string{"v27.2.0", "v26.10.0", "v24.4.0"},
+			wantPinned: []string{"v26.10.0", "v24.4.0", "v27.2.0"},
 			wantBlocks: map[string]string{
 				"v27.2.0": entry("v27.2.0-rc.2", shaB, "v27.2.0", "beta", "v27_2_0"),
 			},
@@ -348,7 +365,7 @@ func TestPin(t *testing.T) {
 		{
 			name:       "newer pre-release replaces an older one",
 			steps:      []step{{"v27.2.0-rc.9", shaA}, {"v27.2.0-rc.10", shaB}},
-			wantPinned: []string{"v27.2.0", "v26.10.0", "v24.4.0"},
+			wantPinned: []string{"v26.10.0", "v24.4.0", "v27.2.0"},
 			wantBlocks: map[string]string{
 				"v27.2.0": entry("v27.2.0-rc.10", shaB, "v27.2.0", "beta", "v27_2_0"),
 			},
@@ -357,11 +374,46 @@ func TestPin(t *testing.T) {
 		{
 			name:       "rc replaces beta",
 			steps:      []step{{"v27.2.0-beta.3", shaA}, {"v27.2.0-rc.1", shaB}},
-			wantPinned: []string{"v27.2.0", "v26.10.0", "v24.4.0"},
+			wantPinned: []string{"v26.10.0", "v24.4.0", "v27.2.0"},
 			wantBlocks: map[string]string{
 				"v27.2.0": entry("v27.2.0-rc.1", shaB, "v27.2.0", "beta", "v27_2_0"),
 			},
 			wantProfiles: []string{"v27_2_0"},
+		},
+		{
+			name:       "GA patch of an older line lands next to its line, not first",
+			steps:      []step{{"v24.4.1", shaA}},
+			wantPinned: []string{"v26.10.0", "v24.4.1", "v24.4.0"},
+			wantBlocks: map[string]string{
+				"v24.4.1": entry("v24.4.1", shaA, "v24.4.1", "", "v24_4_1"),
+			},
+			wantProfiles: []string{"v24_4_1"},
+		},
+		{
+			name:       "GA of an older line does not take the default from a newer GA",
+			steps:      []step{{"v27.2.0-rc.1", shaA}, {"v25.10.1", shaB}},
+			wantPinned: []string{"v26.10.0", "v25.10.1", "v24.4.0", "v27.2.0"},
+			wantBlocks: map[string]string{
+				"v25.10.1": entry("v25.10.1", shaB, "v25.10.1", "", "v25_10_1"),
+				"v27.2.0":  entry("v27.2.0-rc.1", shaA, "v27.2.0", "beta", "v27_2_0"),
+			},
+			wantProfiles: []string{"v27_2_0", "v25_10_1"},
+		},
+		{
+			name:         "pre-releases of several versions are newest first after the GA versions",
+			steps:        []step{{"v27.2.0-rc.1", shaA}, {"v27.3.0-rc.1", shaB}, {"v26.11.0-rc.1", shaC}},
+			wantPinned:   []string{"v26.10.0", "v24.4.0", "v27.3.0", "v27.2.0", "v26.11.0"},
+			wantProfiles: []string{"v27_2_0", "v27_3_0", "v26_11_0"},
+		},
+		{
+			name:       "GA after a pre-release moves up to the first entry",
+			steps:      []step{{"v27.2.0-rc.1", shaA}, {"v28.1.0-rc.1", shaB}, {"v27.2.0", shaC}},
+			wantPinned: []string{"v27.2.0", "v26.10.0", "v24.4.0", "v28.1.0"},
+			wantBlocks: map[string]string{
+				"v27.2.0": entry("v27.2.0", shaC, "v27.2.0", "", "v27_2_0"),
+				"v28.1.0": entry("v28.1.0-rc.1", shaB, "v28.1.0", "beta", "v28_1_0"),
+			},
+			wantProfiles: []string{"v27_2_0", "v28_1_0"},
 		},
 		{
 			name:    "older pre-release after a newer one is rejected",
@@ -445,6 +497,35 @@ func TestPin(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A file written before the GA-first rule has a pre-release first. Any run puts it
+// right, even for an unrelated release: the pre-release moves below the GA
+// versions, and the unreleased docs entry stays where it was.
+func TestBetaFirstListIsRepaired(t *testing.T) {
+	betaEntry := entry("v26.11.0-rc.1", shaA, "v26.11.0", "beta", "v26_11_0") + "\n"
+	for _, layout := range []struct {
+		name, docs string
+		want       []string
+	}{
+		{"dev last", docsHead + betaEntry + pinnedPlain + devEntry, []string{"v26.10.0", "v24.4.0", "v26.11.0", "latest"}},
+		{"dev first", docsHead + devEntry + betaEntry + pinnedStable, []string{"latest", "v26.10.0", "v24.4.0", "v26.11.0"}},
+	} {
+		t.Run(layout.name, func(t *testing.T) {
+			// Pin an unrelated release that does not change the first entry.
+			docs, _, err := run(t, layout.docs, []step{{"v24.4.0", shaB}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := parseDocs(t, docs)
+			if !reflect.DeepEqual(got.order, layout.want) {
+				t.Errorf("entry order: got %v, want %v", got.order, layout.want)
+			}
+			if want := entry("v26.11.0-rc.1", shaA, "v26.11.0", "beta", "v26_11_0"); got.blocks["v26.11.0"] != want {
+				t.Errorf("the pre-release entry changed:\n%s", got.blocks["v26.11.0"])
+			}
+		})
 	}
 }
 

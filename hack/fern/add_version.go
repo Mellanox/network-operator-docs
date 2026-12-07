@@ -23,10 +23,16 @@ limitations under the License.
 // It reads the docs/common/vars.yml of the release commit from stdin and:
 //   - writes it to fern/vars/<base>.yml (never fern/vars/<base>-<suffix>.yml),
 //   - adds a v<major>_<minor>_<patch> profile that points at that file,
-//   - adds a version entry pinned to the release commit (ref), placed among the
-//     pinned entries so that versions stay newest first (compared as numbers, so
-//     v26.10.0 is newer than v26.9.0). The unreleased docs entry keeps its place.
-//     The slug is the base version and the display name is the tag.
+//   - adds a version entry pinned to the release commit (ref). The slug is the
+//     base version and the display name is the tag.
+//   - orders the pinned entries. Fern shows the first entry by default, so the GA
+//     versions come first, newest first, and the pre-releases (availability: beta)
+//     follow, newest first. The default is therefore the newest GA version, and a
+//     pre-release never takes it (unless no GA version is pinned yet). Versions are
+//     compared as numbers, so v26.10.0 is newer than v26.9.0, and a GA patch of an
+//     older line (v25.4.1) lands next to its line (above v25.4.0), not first. The
+//     entries are ordered again on every run, so a pre-release that becomes GA moves
+//     up. The unreleased docs entry (no ref) keeps its place.
 //   - for a pre-release, sets availability: beta on that entry. A later GA run for
 //     the same base version removes it.
 //
@@ -52,6 +58,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -366,35 +373,70 @@ func refreshEntry(block []string, r release, sha string) ([]string, error) {
 	return block, nil
 }
 
-// pinnedEntry is a version entry that is pinned to a commit.
-type pinnedEntry struct {
-	first, end int // line range of the entry, end exclusive
-	version    semver
+// entryBlock is one entry of the versions list, with the comment lines around it,
+// so that the entry can be moved as a unit.
+type entryBlock struct {
+	lead []string // comment and blank lines above the entry
+	body []string // from the "- display-name:" line to the entry's last property
+	tail []string // comment lines after the last entry of the file (empty for the others)
 }
 
-// pinnedEntries lists, in file order, the entries that have a ref and whose slug
-// is a version. The unreleased docs entry (a path, slug "latest") is not one.
-func pinnedEntries(lines []string, entries, bounds []int) []pinnedEntry {
-	var pinned []pinnedEntry
-	for n, first := range entries {
-		end := bounds[n+1]
-		hasRef, slug := false, ""
-		for _, line := range lines[first:end] {
-			switch {
-			case hasPrefix(line, "ref:"):
-				hasRef = true
-			case hasPrefix(line, "slug:"):
-				slug = strings.Trim(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "slug:")), `"'`)
-			}
-		}
-		if !hasRef {
-			continue
-		}
-		if version, ok := parseVersion(slug); ok {
-			pinned = append(pinned, pinnedEntry{first: first, end: end, version: version})
+func (b entryBlock) lines() []string {
+	out := make([]string, 0, len(b.lead)+len(b.body)+len(b.tail))
+	out = append(out, b.lead...)
+	out = append(out, b.body...)
+	return append(out, b.tail...)
+}
+
+// entryInfo is what the ordering needs to know about an entry.
+type entryInfo struct {
+	pinned  bool   // has a ref and a slug that is a version; the unreleased docs entry is not
+	beta    bool   // availability: beta, that is, a pre-release
+	version semver // numeric version of the slug
+}
+
+func (b entryBlock) info() entryInfo {
+	hasRef, slug, beta := false, "", false
+	for _, line := range b.body {
+		text := strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(text, "ref:"):
+			hasRef = true
+		case strings.HasPrefix(text, "slug:"):
+			slug = strings.Trim(strings.TrimSpace(strings.TrimPrefix(text, "slug:")), `"'`)
+		case text == "availability: beta":
+			beta = true
 		}
 	}
-	return pinned
+	version, ok := parseVersion(slug)
+	return entryInfo{pinned: hasRef && ok, beta: beta, version: version}
+}
+
+// sortPinned orders the pinned entries, leaving the other entries where they are.
+// Fern shows the first entry by default, so the pinned entries go in two groups:
+// the GA versions, newest first, then the pre-releases, newest first. The default
+// is therefore the newest GA version, and a pre-release never takes it unless
+// there is no GA version at all. The entries keep the positions that pinned
+// entries had, so the unreleased docs entry (no ref) never moves.
+func sortPinned(blocks []entryBlock) {
+	var slots []int
+	var pinned []entryBlock
+	for n, b := range blocks {
+		if b.info().pinned {
+			slots = append(slots, n)
+			pinned = append(pinned, b)
+		}
+	}
+	sort.SliceStable(pinned, func(i, j int) bool {
+		a, b := pinned[i].info(), pinned[j].info()
+		if a.beta != b.beta {
+			return !a.beta
+		}
+		return b.version.less(a.version)
+	})
+	for i, n := range slots {
+		blocks[n] = pinned[i]
+	}
 }
 
 // contentEnd returns the end of an entry without the blank and comment lines that
@@ -427,49 +469,66 @@ func addVersion(lines []string, r release, sha string) ([]string, string, error)
 	}
 	bounds := append(append([]int{}, entries...), len(lines))
 
-	// Existing entry for this base version: refresh it.
+	// Split the list into entries. The comment lines between two entries go with
+	// the entry below them; the lines above the first entry stay where they are.
+	blocks := make([]entryBlock, len(entries))
 	for n, first := range entries {
 		end := bounds[n+1]
-		if !hasLine(lines[first:end], "slug: "+r.base) {
-			continue
+		bodyEnd := contentEnd(lines, first, end)
+		blocks[n].body = append([]string{}, lines[first:bodyEnd]...)
+		if n+1 < len(entries) {
+			blocks[n+1].lead = append([]string{}, lines[bodyEnd:end]...)
+		} else {
+			blocks[n].tail = append([]string{}, lines[bodyEnd:end]...)
 		}
-		block, err := refreshEntry(append([]string{}, lines[first:end]...), r, sha)
+	}
+
+	state := "added"
+	found := -1
+	for n, b := range blocks {
+		if hasLine(b.body, "slug: "+r.base) {
+			found = n
+			break
+		}
+	}
+	if found >= 0 {
+		// Existing entry for this base version: refresh it.
+		body, err := refreshEntry(blocks[found].body, r, sha)
 		if err != nil {
 			return nil, "", err
 		}
-		out := make([]string, 0, len(lines))
-		out = append(out, lines[:first]...)
-		out = append(out, block...)
-		out = append(out, lines[end:]...)
-		return out, "updated", nil
-	}
-
-	block := []string{
-		fmt.Sprintf("  - display-name: %q", r.tag),
-		"    ref: " + sha,
-		"    slug: " + r.base,
-	}
-	if r.beta {
-		block = append(block, "    availability: beta")
-	}
-	block = append(block, "    profile: "+r.profile)
-
-	// Newest first, comparing numbers: above the first pinned entry with an older
-	// version, or after the last pinned entry when none is older (a backfill).
-	// With nothing pinned yet the entry goes to the top of the list. Entries
-	// without a ref (the unreleased docs entry) never move.
-	insertAt := entries[0]
-	if pinned := pinnedEntries(lines, entries, bounds); len(pinned) > 0 {
-		last := pinned[len(pinned)-1]
-		insertAt = contentEnd(lines, last.first, last.end)
-		for _, p := range pinned {
-			if p.version.less(r.version) {
-				insertAt = p.first
-				break
+		blocks[found].body = body
+		state = "updated"
+	} else {
+		body := []string{
+			fmt.Sprintf("  - display-name: %q", r.tag),
+			"    ref: " + sha,
+			"    slug: " + r.base,
+		}
+		if r.beta {
+			body = append(body, "    availability: beta")
+		}
+		body = append(body, "    profile: "+r.profile)
+		// Right after the last pinned entry; sortPinned puts it in its place.
+		at := 0
+		for n, b := range blocks {
+			if b.info().pinned {
+				at = n + 1
 			}
 		}
+		blocks = append(blocks, entryBlock{})
+		copy(blocks[at+1:], blocks[at:])
+		blocks[at] = entryBlock{body: body}
 	}
-	return insert(lines, insertAt, block), "added", nil
+
+	// A new entry, or a pre-release that became GA, may belong somewhere else.
+	sortPinned(blocks)
+
+	out := append([]string{}, lines[:entries[0]]...)
+	for _, b := range blocks {
+		out = append(out, b.lines()...)
+	}
+	return out, state, nil
 }
 
 // result is the outcome of pinning one release.
