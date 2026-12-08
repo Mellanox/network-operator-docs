@@ -151,7 +151,7 @@ are still tech preview.
 | --- | --- | --- |
 | **SR-IOV DRA driver** (`dra-driver-sriov`) | Dynamic Resource Allocation driver for SR-IOV. Enables fine-grained VF claims via `ResourceClaim` and `ResourceClaimTemplate` objects, and pairs a VF with the GPU behind the same PCIe root. Requires Kubernetes 1.34 or later for `resource.k8s.io/v1`. Use a Kubernetes version qualified for your Spectrum-X deployment — see [Platform Support](/platform-support). See [DRA SR-IOV Driver](/dra-sriov-driver/dra-sriov-driver). | **Tech preview**. |
 | **NicNodePolicy** CRD | Per-node-group DOCA-OFED driver management — supersedes the cluster-wide `ofedDriver` setting. Use it when one cluster mixes node types with different NIC hardware, driver versions, or configurations. Spectrum-X reference-architecture deployments are homogeneous, so a single `NicClusterPolicy` is sufficient; check the Spectrum-X documentation for your Reference Architecture before mixing node types. See [NicNodePolicy](/customizations/nic-node-policy). | **GA.** Optional for Spectrum-X. |
-| **DOCA Telemetry Service** | Host telemetry exporter for OVS, RDMA, and SuperNIC statistics. | Opt-in. |
+| **DOCA Telemetry Service** | Host telemetry exporter for OVS, RDMA, and SuperNIC statistics. See [DOCA Telemetry Service for Spectrum-X](/spectrum-x/doca-telemetry-service) for custom ConfigMap configuration. | Opt-in. |
 
 ## What the Spectrum-X Operator configures
 
