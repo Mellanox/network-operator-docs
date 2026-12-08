@@ -185,7 +185,7 @@ NicDeviceStatus defines the observed state of NicDevice
 
 | Field | Description |
 | --- | --- |
-| `node`<br /> string | Node where the device is located |
+| `node`<br /> string | Node where the device is located. Selectable with a status.node field selector. |
 | `type`<br /> string | Type of device, e.g. ConnectX7 |
 | `serialNumber`<br /> string | SerialNumber of the device, e.g. MT2116X09299. Informational only — not guaranteed unique across all cards on a host: on systems with embedded NICs sharing a flashed VPD image (e.g. HGX B300) multiple cards will report the same serial number. The operator identifies NICs uniquely by their PCI device address (the `pci` field on the first entry in `ports`, with the function digit stripped). Empty when the serial number is unavailable from PCI VPD. |
 | `partNumber`<br /> string | Part number of the device, e.g. MCX713106AEHEA\_QP1 Empty when the part number is unavailable from PCI VPD. |
