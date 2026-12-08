@@ -1,0 +1,238 @@
+---
+title: "DOCA Telemetry Service for Spectrum-X"
+---
+
+{/*
+  SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  SPDX-License-Identifier: Apache-2.0
+*/}
+
+When `spec.docaTelemetryService` is enabled in `NicClusterPolicy`, NVIDIA Network Operator deploys [DOCA Telemetry Service (DTS)](https://docs.nvidia.com/doca/sdk/doca+telemetry+service+guide/index.html) with a default ConfigMap. For Spectrum-X deployments — including both **GB (Spectrum-X RA 2.x)** and **VR (Spectrum-X RA 3.x)** — you can replace the default configuration with a custom `ConfigMap` referenced by `spec.docaTelemetryService.config.fromConfigMap`.
+
+<Note>
+When `spec.docaTelemetryService.config.fromConfigMap` is set, Network Operator does not deploy its default DTS ConfigMap and mounts the specified ConfigMap instead.
+</Note>
+
+## When to use a custom DTS ConfigMap
+
+Create a custom DTS ConfigMap in the following cases:
+
+- **Spectrum-X telemetry providers beyond OVS / xPlane**: In addition to the `ovs` provider (used to expose DOCA xPlane metrics), Spectrum-X deployments may require enabling `sysfs`, `ethtool`, `vnic`, `diagnostic_data_low_freq`, `amber`, `ppcc_eth`, and embedded `dcgm`. You can also disable noisy sub-providers such as `sysfs.rate` and `sysfs.ib_mr_cache`.
+- **Spectrum-X diagnostic counters**: Collect low-frequency hardware diagnostic counters (`diagnostic_data_low_freq`) using a custom counter definition file (such as `spcx_diag_metrics.yml`, projected into `/configmap`).
+- **Node-specific topology labels**: Attach per-node topology metadata (such as `node`, `rack`, and scalable unit `su`) via `level_labels.ini` using `k8s_node(...)` expressions. These Kubernetes node labels can be derived from the Spectrum-X topology file (for example, via Kubernetes Launch Kit). You can also enable `add-pci-address-label=true` for hardware identification on exported Prometheus metrics.
+- **High-density node tuning**: Increase file-descriptor limits (`nofile-limit`, since container defaults of `1024` are often too low for dense Spectrum-X `sysfs` collection) or adjust sampling intervals (`update`), buffer sizes, and log verbosity.
+- **Custom Prometheus or output settings**: Customize Prometheus logging intervals or data output paths while keeping port `9189` so existing scrape configurations continue to work.
+
+## Supported providers and prerequisites
+
+The table below summarizes the providers commonly enabled in a custom Spectrum-X DTS ConfigMap (in addition to `ovs` for xPlane metrics) and any host or DaemonSet prerequisites they require:
+
+| Provider | What it collects | Prerequisites and notes |
+| --- | --- | --- |
+| `ovs` | OVS and DOCA xPlane metrics. | Add `enable-provider=ovs` when `enable-explicitly=true` is set and OVS / xPlane telemetry is required. |
+| `sysfs` | RDMA, InfiniBand, and network interface `sysfs` counters. | Disable `sysfs.rate` and `sysfs.ib_mr_cache` if not needed; raise `nofile-limit` on dense nodes. |
+| `ethtool` | NIC driver and hardware statistics via `ethtool`. | No extra DaemonSet mounts required. |
+| `vnic` | Virtual NIC and SR-IOV VF telemetry. | No extra DaemonSet mounts required. |
+| `diagnostic_data_low_freq` | Low-frequency NIC hardware diagnostic counters (defined in `spcx_diag_metrics.yml`). | Requires `mlx5_fwctl` kernel support and NIC firmware `28.41.0366` or later on the node. |
+| `amber` | Link diagnostics and transceiver/port health telemetry. | Accesses the NIC through `/dev/mst`, which requires MFT on the host (`mst start`) and a `/dev/mst` `hostPath` mount in the DTS DaemonSet. Network Operator does not render this mount automatically; manual DaemonSet edits can be reverted by operator reconciliation. |
+| `ppcc_eth` | Programmable Packet Congestion Control (PPCC) Ethernet telemetry. | Same `/dev/mst` and host MFT (`mst start`) requirements as `amber`. |
+| `dcgm` | Embedded NVIDIA DCGM GPU telemetry. | Runs embedded in `clx` and requires GPU access in the DTS pod (`runtimeClassName: nvidia`, `NVIDIA_VISIBLE_DEVICES=all`, `NVIDIA_DRIVER_CAPABILITIES=utility`, and `LD_LIBRARY_PATH=/lib/x86_64-linux-gnu:/usr/lib/x86_64-linux-gnu` to avoid host library conflicts). Network Operator does not render these pod settings automatically; this provider is commented out in the example below. |
+
+## Example custom ConfigMap
+
+The following ConfigMap is provided as an example for Spectrum-X telemetry. Adjust the enabled providers, label selectors, and diagnostic counters to match your cluster environment before applying it.
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dts-spectrum-x
+  namespace: nvidia-network-operator
+data:
+  dts_config_map.ini: |
+    ############################ GENERAL CONFIGURATION ############################
+    # Maximum time (in seconds) before collected data is synced/flushed.
+    sync-time-limit=10000
+
+    # Sizes (in bytes) of the internal buffers used by counter and event providers.
+    counter-buffer-size=65536
+    event-buffer-size=65536
+
+    # Verbosity levels: error=3, info=6, debug=7
+    verbose=6
+
+    # Sampling interval for providers (in milliseconds).
+    update=1000
+
+    standalone=true
+
+    # The operator backs /config with a host path, so the runtime cache survives
+    # a pod restart and does not have to be rebuilt on every reschedule.
+    runtime-configuration-folder=/config/clx_last_runtime_conf
+    idle-time-limit=0
+
+    # Container defaults are usually 1024, which is too low for dense Spectrum-X
+    # sysfs runs.
+    nofile-limit=8192
+
+    ################################### PROVIDERS #################################
+    # Use providers only when explicitly enabled
+    enable-explicitly=true
+
+    enable-provider=sysfs
+    # The sysfs.rate component calculates rate of sysfs counters and is usually unnecessary
+    disable-provider=sysfs.rate
+    # The sysfs.ib_mr_cache component is usually unnecessary
+    disable-provider=sysfs.ib_mr_cache
+
+    enable-provider=ethtool
+
+    enable-provider=vnic
+
+    # Requires /dev/mst mounted in the DaemonSet and MFT (`mst start`) on the host.
+    enable-provider=ppcc_eth
+
+    # PPCC optional parameters
+    #ppcc_eth_devices=mlx5_0,mlx5_1
+    #ppcc_algo_slot=0
+    #ppcc_eth_pf_sibling_sharing=true
+
+    # Requires /dev/mst mounted in the DaemonSet and MFT (`mst start`) on the host.
+    enable-provider=amber
+    amber_update_interval_sec=30
+
+    # DCGM runs embedded in clx (no nv-hostengine needed). Requires GPU access
+    # in the DTS pod (see Provider prerequisites and limitations).
+    #enable-provider=dcgm
+    dcgm_events_enable_common_fields=1
+    dcgm_events_enable_prof_fields=0
+    dcgm_events_enable_ecc_fields=0
+    dcgm_events_enable_nvlink_fields=0
+    dcgm_events_enable_nvswitch_fields=0
+    dcgm_events_enable_vgpu_fields=0
+    dcgm_events_enable_uuid_label=0
+    dcgm_events_enable_platform_labels=0
+    dcgm_events_profile_period=1000
+    dcgm_events_monitor_period=5000
+    dcgm_events_static_period=120000
+
+    # Counter list comes from this ConfigMap's spcx_diag_metrics.yml key,
+    # projected into /configmap. Requires mlx5_fwctl and firmware >= 28.41.0366.
+    enable-provider=diagnostic_data_low_freq
+    diagnostic-data-yml-file=/configmap/spcx_diag_metrics.yml
+    diagnostic-data-timestamp-collection-type=start_and_end
+    diagnostic-data-timestamp-source=RTC
+
+    ################################ DATA OUTPUTS #################################
+    # Even if the data writer is disabled, save schemas to the default path
+    schema-path=/data/schema
+
+    ################################ Prometheus ###################################
+    # 9189 is the default port used by Network Operator's DTS ConfigMap; keeping it
+    # preserves compatibility with existing scrape configurations.
+    prometheus=http://0.0.0.0:9189
+
+    prometheus-statistics-log-interval-sec=300
+
+    # Adds PCI address as a label to metrics for hardware identification
+    add-pci-address-label=true
+
+    ################################ Labels #######################################
+    level-labels-file=/config/level_labels.ini
+
+    ################################ Ad Hoc File ##################################
+    ad-hoc-runner-file=/config/clx_ad_hoc_runner_config.ini
+  level_labels.ini: |
+    [global_labels]
+    node=k8s_node(.metadata.name)
+    rack=k8s_node(.metadata.labels["example.com/rack"])
+    su=k8s_node(.metadata.labels["example.com/su"])
+  spcx_diag_metrics.yml: |
+    counters:
+      - id: 0x1020000400000000
+        name: port_rx_packets_prio0_0
+      - id: 0x1020000500000000
+        name: port_rx_discard_buffer_packets_0
+      - id: 0x1020000600000000
+        name: port_rx_pause_packets_prio0_0
+      - id: 0x1040000100000000
+        name: host_rx_buffer_discards
+      - id: 0x1080000100000000
+        name: host_rx_transport_pass_packets_0
+      - id: 0x1080000400000000
+        name: port_rx_transport_ecn_packets_0
+      - id: 0x1080000500000000
+        name: port_rx_transport_cnp_handled_packets_0
+      - id: 0x10c0000100000000
+        name: global_completion_engine_rx_cqes
+      - id: 0x10c0000200000000
+        name: function_completion_engine_rx_cqes
+      - id: 0x10c0000400000000
+        name: global_completion_engine_tx_cqes
+      - id: 0x10c0000500000000
+        name: function_completion_engine_tx_cqes
+      - id: 0x1100000100000000
+        name: port_tx_transport_cnp_sent_packets_0
+      - id: 0x1160000100000000
+        name: pcie_link_inbound_bytes
+      - id: 0x1160000200000000
+        name: pcie_link_outbound_bytes
+      - id: 0x1160000300000000
+        name: pcie_link_inbound_data_bytes
+      - id: 0x1160000400000000
+        name: pcie_link_outbound_data_bytes
+      - id: 0x1160000500000000
+        name: pcie_link_write_stalled_no_posted_data_credits_ns
+      - id: 0x1160000600000000
+        name: pcie_link_write_stalled_no_posted_header_credits_ns
+      - id: 0x1160000700000000
+        name: pcie_link_read_stalled_no_nonposted_data_credits_ns
+      - id: 0x1160000800000000
+        name: pcie_link_read_stalled_no_nonposted_header_credits_ns
+      - id: 0x1160000900000000
+        name: pcie_link_read_stalled_no_completion_buffers_ns
+      - id: 0x1160000a00000000
+        name: pcie_link_tclass_read_stalled_ordering_ns
+      - id: 0x1160000b00000000
+        name: pcie_link_latency_total_read_ns
+      - id: 0x1160000c00000000
+        name: pcie_link_latency_total_read_packets
+      - id: 0x1160000d00000000
+        name: pcie_link_latency_max_read_ns
+      - id: 0x1160000e00000000
+        name: pcie_link_latency_min_read_ns
+      - id: 0x1180000100000000
+        name: global_icmc_request
+      - id: 0x1180000200000000
+        name: global_icmc_hit
+      - id: 0x1180000300000000
+        name: global_icmc_miss
+      - id: 0x11A000030000007f
+        name: total_mvcr_sensor_power
+      - id: 0x11A0000400000000
+        name: mtmp_sensor_reading
+```
+
+## Apply the ConfigMap and reference it in NicClusterPolicy
+
+1. Create the ConfigMap in the `nvidia-network-operator` namespace:
+
+   ```bash
+   kubectl apply -f dts-spectrum-x-configmap.yaml
+   ```
+
+2. Reference the ConfigMap in `NicClusterPolicy` under `spec.docaTelemetryService.config.fromConfigMap`:
+
+   ```yaml
+   apiVersion: mellanox.com/v1alpha1
+   kind: NicClusterPolicy
+   metadata:
+     name: nic-cluster-policy
+   spec:
+     docaTelemetryService:
+       image: doca_telemetry
+       repository: nvcr.io/nvidia/doca
+       version: <dts-image-version>
+       config:
+         fromConfigMap: dts-spectrum-x
+   ```

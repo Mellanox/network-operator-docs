@@ -106,6 +106,7 @@ combinations — see [DRA SR-IOV Driver](/dra-sriov-driver/dra-sriov-driver).
 | [Quick Start](/spectrum-x/quick-start) | You are deploying. Nine steps, from node preparation to a test Pod. |
 | [Architecture and Components](/spectrum-x/components) | You want to know what gets deployed and which operator owns what. |
 | [NIC Configuration](/spectrum-x/spectrum-x-configuration) | You are applying the profile ConfigMap or writing NIC templates. |
+| [DOCA Telemetry Service](/spectrum-x/doca-telemetry-service) | You want to customize DTS providers, diagnostic counters, or labels for Spectrum-X. |
 | [Verify and Troubleshoot](/spectrum-x/verify-and-troubleshoot) | The cluster is up and you need to confirm it, or something failed. |
 | [CRD API Reference](/spectrum-x/crds) | You need field-level detail for a Spectrum-X CRD. |
 
