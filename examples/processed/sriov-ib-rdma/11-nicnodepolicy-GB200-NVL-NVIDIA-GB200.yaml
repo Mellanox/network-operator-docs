@@ -3,14 +3,14 @@ kind: NicNodePolicy
 metadata:
   name: "gb200-nvl-nvidia-gb200"
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   nodeSelector:
     nvidia.com/gpu.product: "NVIDIA-GB200"
   ofedDriver:
     image: doca-driver
-    repository: "nvcr.io/nvidia/mellanox"
-    version: "doca3.6.0-26.10-070000-1"
+    repository: "nvcr.io/nvstaging/mellanox"
+    version: "doca4.0.0-27.01-016000-0"
     env:
       - name: UNLOAD_STORAGE_MODULES
         value: "true"

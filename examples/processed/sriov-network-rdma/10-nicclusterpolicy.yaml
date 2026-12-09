@@ -3,29 +3,29 @@ kind: NicClusterPolicy
 metadata:
   name: nic-cluster-policy
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   nicConfigurationOperator:
     operator:
       image: nic-configuration-operator
-      repository: "nvcr.io/nvidia/mellanox"
-      version: "network-operator-v26.10.0"
+      repository: "nvcr.io/nvstaging/mellanox"
+      version: "network-operator-v27.1.0-beta.1"
     configurationDaemon:
       image: nic-configuration-operator-daemon
-      repository: "nvcr.io/nvidia/mellanox"
-      version: "network-operator-v26.10.0"
+      repository: "nvcr.io/nvstaging/mellanox"
+      version: "network-operator-v27.1.0-beta.1"
     logLevel: info
   nvIpam:
     image: nvidia-k8s-ipam
-    repository: "nvcr.io/nvidia/mellanox"
-    version: "network-operator-v26.10.0"
+    repository: "nvcr.io/nvstaging/mellanox"
+    version: "network-operator-v27.1.0-beta.1"
     enableWebhook: false
   secondaryNetwork:
     cniPlugins:
       image: plugins
-      repository: "nvcr.io/nvidia/mellanox"
-      version: "network-operator-v26.10.0"
+      repository: "nvcr.io/nvstaging/mellanox"
+      version: "network-operator-v27.1.0-beta.1"
     multus:
       image: multus-cni
-      repository: "nvcr.io/nvidia/mellanox"
-      version: "network-operator-v26.10.0"
+      repository: "nvcr.io/nvstaging/mellanox"
+      version: "network-operator-v27.1.0-beta.1"
