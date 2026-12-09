@@ -3,33 +3,33 @@ kind: NicClusterPolicy
 metadata:
   name: nic-cluster-policy
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   nicConfigurationOperator:
     operator:
       image: nic-configuration-operator
-      repository: "nvcr.io/nvidia/mellanox"
-      version: "network-operator-v26.10.0"
+      repository: "nvcr.io/nvstaging/mellanox"
+      version: "network-operator-v27.1.0-beta.1"
     configurationDaemon:
       image: nic-configuration-operator-daemon
-      repository: "nvcr.io/nvidia/mellanox"
-      version: "network-operator-v26.10.0"
+      repository: "nvcr.io/nvstaging/mellanox"
+      version: "network-operator-v27.1.0-beta.1"
     logLevel: info
   nvIpam:
     image: nvidia-k8s-ipam
-    repository: "nvcr.io/nvidia/mellanox"
-    version: "network-operator-v26.10.0"
+    repository: "nvcr.io/nvstaging/mellanox"
+    version: "network-operator-v27.1.0-beta.1"
     imagePullSecrets: []
     enableWebhook: false
   secondaryNetwork:
     cniPlugins:
       image: plugins
-      repository: "nvcr.io/nvidia/mellanox"
-      version: "network-operator-v26.10.0"
+      repository: "nvcr.io/nvstaging/mellanox"
+      version: "network-operator-v27.1.0-beta.1"
     multus:
       image: multus-cni
-      repository: "nvcr.io/nvidia/mellanox"
-      version: "network-operator-v26.10.0"
+      repository: "nvcr.io/nvstaging/mellanox"
+      version: "network-operator-v27.1.0-beta.1"
 
 ---
 apiVersion: mellanox.com/v1alpha1
@@ -37,14 +37,14 @@ kind: NicNodePolicy
 metadata:
   name: "poweredge-xe9680-h200"
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   nodeSelector:
     nvidia.com/gpu.product: "NVIDIA-H200"
   ofedDriver:
     image: doca-driver
-    repository: "nvcr.io/nvidia/mellanox"
-    version: "doca3.6.0-26.10-070000-1"
+    repository: "nvcr.io/nvstaging/mellanox"
+    version: "doca4.0.0-27.01-016000-0"
     env:
       - name: UNLOAD_STORAGE_MODULES
         value: "true"
@@ -73,8 +73,8 @@ spec:
       periodSeconds: 30
   rdmaSharedDevicePlugin:
     image: k8s-rdma-shared-dev-plugin
-    repository: "nvcr.io/nvidia/mellanox"
-    version: "network-operator-v26.10.0"
+    repository: "nvcr.io/nvstaging/mellanox"
+    version: "network-operator-v27.1.0-beta.1"
     config: |
       {
         "configList": [
@@ -145,7 +145,7 @@ metadata:
   namespace: "nvidia-network-operator"
   annotations:
     nvidia.kubernetes-launch-kit.source-groups: "[\"poweredge-xe9680-h200\"]"
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   subnet: 192.168.0.0/22
   perNodeBlockSize: 10
@@ -165,7 +165,7 @@ metadata:
   namespace: "nvidia-network-operator"
   annotations:
     nvidia.kubernetes-launch-kit.source-groups: "[\"poweredge-xe9680-h200\"]"
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   subnet: 192.168.4.0/22
   perNodeBlockSize: 10
@@ -185,7 +185,7 @@ metadata:
   namespace: "nvidia-network-operator"
   annotations:
     nvidia.kubernetes-launch-kit.source-groups: "[\"poweredge-xe9680-h200\"]"
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   subnet: 192.168.8.0/22
   perNodeBlockSize: 10
@@ -205,7 +205,7 @@ metadata:
   namespace: "nvidia-network-operator"
   annotations:
     nvidia.kubernetes-launch-kit.source-groups: "[\"poweredge-xe9680-h200\"]"
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   subnet: 192.168.12.0/22
   perNodeBlockSize: 10
@@ -225,7 +225,7 @@ metadata:
   namespace: "nvidia-network-operator"
   annotations:
     nvidia.kubernetes-launch-kit.source-groups: "[\"poweredge-xe9680-h200\"]"
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   subnet: 192.168.16.0/22
   perNodeBlockSize: 10
@@ -245,7 +245,7 @@ metadata:
   namespace: "nvidia-network-operator"
   annotations:
     nvidia.kubernetes-launch-kit.source-groups: "[\"poweredge-xe9680-h200\"]"
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   subnet: 192.168.20.0/22
   perNodeBlockSize: 10
@@ -265,7 +265,7 @@ metadata:
   namespace: "nvidia-network-operator"
   annotations:
     nvidia.kubernetes-launch-kit.source-groups: "[\"poweredge-xe9680-h200\"]"
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   subnet: 192.168.24.0/22
   perNodeBlockSize: 10
@@ -285,7 +285,7 @@ metadata:
   namespace: "nvidia-network-operator"
   annotations:
     nvidia.kubernetes-launch-kit.source-groups: "[\"poweredge-xe9680-h200\"]"
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   subnet: 192.168.28.0/22
   perNodeBlockSize: 10
@@ -304,7 +304,7 @@ kind: MacvlanNetwork
 metadata:
   name: macvlan-network-rail-0-poweredge-xe9680-h200
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   networkNamespace: "default"
   master: "eth2"
@@ -329,7 +329,7 @@ kind: MacvlanNetwork
 metadata:
   name: macvlan-network-rail-1-poweredge-xe9680-h200
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   networkNamespace: "default"
   master: "eth3"
@@ -354,7 +354,7 @@ kind: MacvlanNetwork
 metadata:
   name: macvlan-network-rail-2-poweredge-xe9680-h200
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   networkNamespace: "default"
   master: "eth4"
@@ -379,7 +379,7 @@ kind: MacvlanNetwork
 metadata:
   name: macvlan-network-rail-3-poweredge-xe9680-h200
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   networkNamespace: "default"
   master: "eth5"
@@ -404,7 +404,7 @@ kind: MacvlanNetwork
 metadata:
   name: macvlan-network-rail-4-poweredge-xe9680-h200
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   networkNamespace: "default"
   master: "eth6"
@@ -429,7 +429,7 @@ kind: MacvlanNetwork
 metadata:
   name: macvlan-network-rail-5-poweredge-xe9680-h200
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   networkNamespace: "default"
   master: "eth9"
@@ -454,7 +454,7 @@ kind: MacvlanNetwork
 metadata:
   name: macvlan-network-rail-6-poweredge-xe9680-h200
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   networkNamespace: "default"
   master: "eth10"
@@ -479,7 +479,7 @@ kind: MacvlanNetwork
 metadata:
   name: macvlan-network-rail-7-poweredge-xe9680-h200
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   networkNamespace: "default"
   master: "eth11"
@@ -506,7 +506,7 @@ metadata:
   name: nic-configuration-poweredge-xe9680-h200
   namespace: "nvidia-network-operator"
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   nodeSelector:
     nvidia.com/gpu.product: "NVIDIA-H200"
@@ -536,7 +536,7 @@ metadata:
   name: macvlan-test-poweredge-xe9680-h200
   namespace: "default"
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   selector:
     matchLabels:

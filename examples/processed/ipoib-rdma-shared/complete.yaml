@@ -3,40 +3,40 @@ kind: NicClusterPolicy
 metadata:
   name: nic-cluster-policy
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   nicConfigurationOperator:
     operator:
       image: nic-configuration-operator
-      repository: "nvcr.io/nvidia/mellanox"
-      version: "network-operator-v26.10.0"
+      repository: "nvcr.io/nvstaging/mellanox"
+      version: "network-operator-v27.1.0-beta.1"
     configurationDaemon:
       image: nic-configuration-operator-daemon
-      repository: "nvcr.io/nvidia/mellanox"
-      version: "network-operator-v26.10.0"
+      repository: "nvcr.io/nvstaging/mellanox"
+      version: "network-operator-v27.1.0-beta.1"
     env:
     - name: "FW_RESET_AFTER_CONFIG_UPDATE"
       value: "true"
     logLevel: info
   nvIpam:
     image: nvidia-k8s-ipam
-    repository: "nvcr.io/nvidia/mellanox"
-    version: "network-operator-v26.10.0"
+    repository: "nvcr.io/nvstaging/mellanox"
+    version: "network-operator-v27.1.0-beta.1"
     imagePullSecrets: []
     enableWebhook: false
   secondaryNetwork:
     cniPlugins:
       image: plugins
-      repository: "nvcr.io/nvidia/mellanox"
-      version: "network-operator-v26.10.0"
+      repository: "nvcr.io/nvstaging/mellanox"
+      version: "network-operator-v27.1.0-beta.1"
     multus:
       image: multus-cni
-      repository: "nvcr.io/nvidia/mellanox"
-      version: "network-operator-v26.10.0"
+      repository: "nvcr.io/nvstaging/mellanox"
+      version: "network-operator-v27.1.0-beta.1"
     ipoib:
       image: ipoib-cni
-      repository: "nvcr.io/nvidia/mellanox"
-      version: "network-operator-v26.10.0"
+      repository: "nvcr.io/nvstaging/mellanox"
+      version: "network-operator-v27.1.0-beta.1"
 
 ---
 apiVersion: mellanox.com/v1alpha1
@@ -44,14 +44,14 @@ kind: NicNodePolicy
 metadata:
   name: "gb200-nvl-nvidia-gb200"
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   nodeSelector:
     nvidia.com/gpu.product: "NVIDIA-GB200"
   ofedDriver:
     image: doca-driver
-    repository: "nvcr.io/nvidia/mellanox"
-    version: "doca3.6.0-26.10-070000-1"
+    repository: "nvcr.io/nvstaging/mellanox"
+    version: "doca4.0.0-27.01-016000-0"
     env:
       - name: UNLOAD_STORAGE_MODULES
         value: "true"
@@ -80,8 +80,8 @@ spec:
       periodSeconds: 30
   rdmaSharedDevicePlugin:
     image: k8s-rdma-shared-dev-plugin
-    repository: "nvcr.io/nvidia/mellanox"
-    version: "network-operator-v26.10.0"
+    repository: "nvcr.io/nvstaging/mellanox"
+    version: "network-operator-v27.1.0-beta.1"
     config: |
       {
         "configList": [
@@ -124,7 +124,7 @@ metadata:
   namespace: "nvidia-network-operator"
   annotations:
     nvidia.kubernetes-launch-kit.source-groups: "[\"gb200-nvl-nvidia-gb200\"]"
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   subnet: 192.168.0.0/22
   perNodeBlockSize: 10
@@ -144,7 +144,7 @@ metadata:
   namespace: "nvidia-network-operator"
   annotations:
     nvidia.kubernetes-launch-kit.source-groups: "[\"gb200-nvl-nvidia-gb200\"]"
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   subnet: 192.168.4.0/22
   perNodeBlockSize: 10
@@ -164,7 +164,7 @@ metadata:
   namespace: "nvidia-network-operator"
   annotations:
     nvidia.kubernetes-launch-kit.source-groups: "[\"gb200-nvl-nvidia-gb200\"]"
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   subnet: 192.168.8.0/22
   perNodeBlockSize: 10
@@ -184,7 +184,7 @@ metadata:
   namespace: "nvidia-network-operator"
   annotations:
     nvidia.kubernetes-launch-kit.source-groups: "[\"gb200-nvl-nvidia-gb200\"]"
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   subnet: 192.168.12.0/22
   perNodeBlockSize: 10
@@ -203,7 +203,7 @@ kind: IPoIBNetwork
 metadata:
   name: ipoib-network-rail-0-gb200-nvl-nvidia-gb200
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   networkNamespace: "default"
   master: "ibp3s0"
@@ -218,7 +218,7 @@ kind: IPoIBNetwork
 metadata:
   name: ipoib-network-rail-1-gb200-nvl-nvidia-gb200
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   networkNamespace: "default"
   master: "ibP2p3s0"
@@ -233,7 +233,7 @@ kind: IPoIBNetwork
 metadata:
   name: ipoib-network-rail-2-gb200-nvl-nvidia-gb200
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   networkNamespace: "default"
   master: "ibP16p3s0"
@@ -248,7 +248,7 @@ kind: IPoIBNetwork
 metadata:
   name: ipoib-network-rail-3-gb200-nvl-nvidia-gb200
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   networkNamespace: "default"
   master: "ibP18p3s0"
@@ -265,7 +265,7 @@ metadata:
   name: nic-configuration-gb200-nvl-nvidia-gb200
   namespace: "nvidia-network-operator"
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   nodeSelector:
     nvidia.com/gpu.product: "NVIDIA-GB200"
@@ -290,7 +290,7 @@ metadata:
   name: ipoib-test-gb200-nvl-nvidia-gb200
   namespace: "default"
   annotations:
-    nvidia.kubernetes-launch-kit.version: "v26.10.0"
+    nvidia.kubernetes-launch-kit.version: "v27.1.0-beta.1"
 spec:
   selector:
     matchLabels:
