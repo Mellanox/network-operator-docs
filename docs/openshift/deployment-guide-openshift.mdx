@@ -129,9 +129,19 @@ For using GDR/ NCCL in optimized manner please refer to Red Hat documentation.
    stable
    ```
 
-3. Create the following Subscription CR, and save the YAML in the network-operator-sub.yaml file:
+3. Create the following OperatorGroup and Subscription CRs, and save the YAML in the network-operator-sub.yaml file:
 
    ```yaml
+   ---
+   apiVersion: operators.coreos.com/v1
+   kind: OperatorGroup
+   metadata:
+     name: nvidia-network-operator
+     namespace: nvidia-network-operator
+   spec:
+     targetNamespaces:
+     - nvidia-network-operator
+   ---
    apiVersion: operators.coreos.com/v1alpha1
    kind: Subscription
    metadata:
@@ -144,7 +154,7 @@ For using GDR/ NCCL in optimized manner please refer to Red Hat documentation.
      sourceNamespace: openshift-marketplace
    ```
 
-4. Create the subscription object by running the following command:
+4. Create the OperatorGroup and Subscription objects by running the following command:
 
    ```bash
    oc create -f network-operator-sub.yaml
