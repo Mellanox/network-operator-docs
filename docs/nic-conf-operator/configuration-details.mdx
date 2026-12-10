@@ -61,7 +61,7 @@ The profile ConfigMap can be created in any namespace watched by the operator.
 
 > **Warning:** If two labeled ConfigMaps in different namespaces share the same name, they define the same Spectrum-X version key and the latest-reconciled ConfigMap silently wins with no error. To avoid unpredictable behavior, use unique ConfigMap names across all watched namespaces.
 
-### [Example Spectrum-X profile ConfigMap](https://github.com/Mellanox/nic-configuration-operator/blob/network-operator-v26.7.1/docs/examples/spectrum-x/example-spectrum-x-profile-configmap.yaml):
+### [Example Spectrum-X profile ConfigMap](https://github.com/Mellanox/nic-configuration-operator/blob/network-operator-v26.7.2-rc.1/docs/examples/spectrum-x/example-spectrum-x-profile-configmap.yaml):
 
 ```yaml
 apiVersion: v1
@@ -125,7 +125,7 @@ Spectrum-X profiles can configure NICs with multiple data planes. Available mode
 | `hwplb` | Hardware Packet Load Balancing | ConnectX-8, ConnectX-9 only | 2, 4 |
 | `uniplane` | Uniplane mode | ConnectX-8, ConnectX-9, BF3 SuperNIC | 2 |
 
-### [Example Spectrum-X NicConfigurationTemplate with multiplane](https://github.com/Mellanox/nic-configuration-operator/blob/network-operator-v26.7.1/docs/examples/spectrum-x/example-nicconfigurationtemplate-spectrum-x-multiplane.yaml):
+### [Example Spectrum-X NicConfigurationTemplate with multiplane](https://github.com/Mellanox/nic-configuration-operator/blob/network-operator-v26.7.2-rc.1/docs/examples/spectrum-x/example-nicconfigurationtemplate-spectrum-x-multiplane.yaml):
 
 ```yaml
 apiVersion: configuration.net.nvidia.com/v1alpha1
