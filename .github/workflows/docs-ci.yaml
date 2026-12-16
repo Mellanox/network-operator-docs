@@ -32,7 +32,9 @@ jobs:
     - name: Setup Go
       uses: actions/setup-go@v5.0.2
       with:
-        go-version: 1.23.x
+        # Must be at least as new as the Go version the network-operator API
+        # targets: gen-crd-api-reference-docs type-checks it with this toolchain.
+        go-version: stable
     - name: Make docs
       env:
         NGC_CLI_API_KEY: ${{ secrets.NVCR_TOKEN }}
