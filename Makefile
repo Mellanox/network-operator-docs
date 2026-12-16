@@ -69,11 +69,15 @@ GEN_CRD_API_REFERENCE_DOCS_BIN = gen-crd-api-reference-docs
 # the operator targets (a Go 1.23 build fails on Go 1.27 syntax). The pinned tool
 # commit depends on an old golang.org/x/tools that does not build with recent Go
 # releases, hence it is built from a checkout with x/tools bumped.
+# The build pins a minimum Go toolchain itself (downloaded on demand), so it does
+# not depend on the Go version installed on the machine (e.g. by setup-go in CI).
+# Bump it when the operator moves to a newer Go release.
 GEN_API_REF_DOCS_XTOOLS_VERSION ?= v0.54.0
+GEN_API_REF_DOCS_GOTOOLCHAIN ?= go1.27.4+auto
 GEN_CRD_API_REFERENCE_DOCS = $(abspath $(TOOLSDIR)/$/$(GEN_CRD_API_REFERENCE_DOCS_BIN))-$(GEN_API_REF_DOCS_VERSION)-xtools-$(GEN_API_REF_DOCS_XTOOLS_VERSION)
 $(GEN_CRD_API_REFERENCE_DOCS): | $(TOOLSDIR)
 	@echo "Building $(GEN_CRD_API_REFERENCE_DOCS_BIN)@$(GEN_API_REF_DOCS_VERSION) with golang.org/x/tools $(GEN_API_REF_DOCS_XTOOLS_VERSION) to $@"
-	set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	set -e; export GOTOOLCHAIN=$(GEN_API_REF_DOCS_GOTOOLCHAIN); tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 	git clone -q https://$(GEN_API_REF_DOCS_PKG) "$$tmp/src"; \
 	cd "$$tmp/src"; \
 	git checkout -q $(GEN_API_REF_DOCS_VERSION); \
