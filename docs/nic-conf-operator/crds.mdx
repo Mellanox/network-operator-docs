@@ -31,7 +31,6 @@ ConfigurationTemplateSpec is a set of configurations for the NICs
 | `roceOptimized`<br /> [RoceOptimizedSpec](#roceoptimizedspec) | RoCE optimization settings |
 | `gpuDirectOptimized`<br /> [GpuDirectOptimizedSpec](#gpudirectoptimizedspec) | GPU Direct optimization settings |
 | `runtimePerformanceOptimized`<br /> [RuntimePerformanceOptimizedSpec](#runtimeperformanceoptimizedspec) | Runtime NIC performance tuning (ring buffers, channels, LRO) applied via ethtool |
-| `spectrumXOptimized`<br /> [SpectrumXOptimizedSpec](#spectrumxoptimizedspec) | Spectrum-X optimization settings. Works only with linkType==Ethernet && numVfs==1. Temporarily cannot be combined with rawNvConfig or networkBay. |
 | `networkBay`<br /> [NetworkBaySpec](#networkbayspec) | *(Optional)* <br />NetworkBay configures a ConnectX-9 Network Bay card from a per-ASIC mlxconfig system profile. Allowed only for ConnectX-9 (nicType 1025). |
 | `rawNvConfig`<br /> [\[\]NvConfigParam](#nvconfigparam) | List of arbitrary nv config parameters |
 | `force`<br /> bool | *(Optional)* <br />Force passes `--force` to mlxconfig set commands, letting mlxconfig accept a batch it would otherwise refuse due to implicit parameter dependencies. |
@@ -51,11 +50,12 @@ ECNSpec specifies Explicit Congestion Notification settings
 
 (*Appears on:* [NicDeviceSpec](#nicdevicespec), [NicFirmwareTemplateSpec](#nicfirmwaretemplatespec))
 
-FirmwareTemplateSpec specifies a FW update policy for a given FW source ref
+FirmwareTemplateSpec specifies a firmware source and update policy.
 
 | Field | Description |
 | --- | --- |
-| `nicFirmwareSourceRef`<br /> string | NicFirmwareSourceRef refers to existing NicFirmwareSource CR on where to get the FW from |
+| `nicFirmwareSourceRef`<br /> string | *(Optional)* <br />NicFirmwareSourceRef refers to existing NicFirmwareSource CR on where to get the FW from |
+| `firmwareImages`<br /> \[\]string | *(Optional)* <br />FirmwareImages contains digest-pinned OCI images, each carrying one ConnectX firmware binary at /firmware/firmware.bin. A readable model/PSID/version tag may precede @sha256:; actual PSID and version are read from the binary. BlueField BFB updates continue to use NicFirmwareSourceRef. |
 | `updatePolicy`<br /> string | UpdatePolicy indicates whether the operator needs to validate installed FW or upgrade it |
 
 ### GpuDirectOptimizedSpec
@@ -103,6 +103,7 @@ NicConfigurationTemplateSpec defines the desired state of NicConfigurationTempla
 
 | Field | Description |
 | --- | --- |
+| `planRef`<br /> string | *(Optional)* <br />PlanRef names a DMSPlanParams in the same namespace. Template fields become explicit overrides. |
 | `nodeSelector`<br /> map\[string\]string | NodeSelector contains labels required on the node. When empty, the template will be applied to matching devices on all nodes. |
 | `nicSelector`<br /> [NicSelectorSpec](#nicselectorspec) | NIC selector configuration |
 | `resetToDefault`<br /> bool | *(Optional)* <br />ResetToDefault specifies whether node agent needs to perform a reset flow The following operations will be performed: \* Nvconfig reset of all non-volatile configurations - Mstconfig -d  reset for each PF - Mstconfig -d  set ADVANCED\_PCI\_SETTINGS=1 \* Node reboot - Applies new NIC NV config - Will undo any runtime configuration previously performed for the device/driver |
@@ -126,6 +127,7 @@ NicDeviceConfigurationSpec contains desired configuration of the NIC
 
 | Field | Description |
 | --- | --- |
+| `planRef`<br /> string | *(Optional)* <br />PlanRef names a DMSPlanParams in the same namespace. |
 | `resetToDefault`<br /> bool | ResetToDefault specifies whether node agent needs to perform a reset flow. The following operations will be performed: \* Nvconfig reset of all non-volatile configurations - Mstconfig -d  reset for each PF - Mstconfig -d  set ADVANCED\_PCI\_SETTINGS=1 \* Node reboot - Applies new NIC NV config - Will undo any runtime configuration previously performed for the device/driver |
 | `template`<br /> [ConfigurationTemplateSpec](#configurationtemplatespec) | Configuration template applied from the NicConfigurationTemplate CR |
 
@@ -380,18 +382,3 @@ RuntimePerformanceOptimizedSpec specifies runtime NIC performance tuning applied
 | `txRingSize`<br /> int | TX ring buffer size (ethtool -G tx) |
 | `combinedChannels`<br /> int | Number of combined channels (ethtool -L combined) |
 | `lro`<br /> bool | Enable Large Receive Offload (ethtool -K lro) |
-
-### SpectrumXOptimizedSpec
-
-(*Appears on:* [ConfigurationTemplateSpec](#configurationtemplatespec))
-
-SpectrumXOptimizedSpec enables Spectrum-X specific optimizations
-
-| Field | Description |
-| --- | --- |
-| `enabled`<br /> bool | Optimize Spectrum X |
-| `version`<br /> string | Version of the Spectrum-X architecture passed to the doSPCX planner. |
-| `platformType`<br /> string | *(Optional)* <br />Platform type used by the doSPCX planner to select a recipe from the supplied profile. |
-| `overlay`<br /> string | *(Optional)* <br />Overlay mode to be configured Can be “l3” or “none” |
-| `multiplaneMode`<br /> string | *(Optional)* <br />Multiplane mode to be configured Can be “none”, “swplb”, or “hwplb” |
-| `numberOfPlanes`<br /> int | *(Optional)* <br />Number of planes to be configured |
