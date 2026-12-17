@@ -139,7 +139,7 @@ download-nic-conf-api: | $(NIC_CONF_CRD_API_DEP_ROOT)
 	| tar -xz -C ${NIC_CONF_CRD_API_DEP_ROOT}
 
 gen-crd-api-docs: | $(GEN_CRD_API_REFERENCE_DOCS) download-api
-	cd ${CRD_API_DEP_ROOT}/network-operator-${SRC}/api/v1alpha1 && \
+	cd ${CRD_API_DEP_ROOT}/network-operator-${SRC}/api && \
 	$(GEN_CRD_API_REFERENCE_DOCS) -api-dir=. -config=${CURDIR}/hack/api-docs/config.json \
 	-template-dir=${CURDIR}/hack/api-docs/templates -out-file=${BUILDDIR}/crds-api.html
 

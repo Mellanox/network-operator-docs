@@ -9,7 +9,119 @@ title: Network Operator API reference v1alpha1
 
 Packages:
 
+- [dms.nvidia.com/v1alpha1](#dmsnvidiacomv1alpha1)
+
 - [mellanox.com/v1alpha1](#mellanoxcomv1alpha1)
+
+## dms.nvidia.com/v1alpha1
+
+Package v1alpha1 defines DMSPlanParams and per-host resolved target maps. Blueprints remain structured YAML in a same-namespace ConfigMap’s blueprint.yaml key.
+
+The types are copied from package github.com/Mellanox/dms-lib/api/v1alpha1 of module github.com/Mellanox/dms-lib/api at v0.0.0-20261215153307-aeed3e3f9736, which cannot be imported yet. Keep the wire format identical to that revision and replace this package with the module import once it is available. Network Operator only reports node selector overlap between DMSPlanParams; plan consumers resolve target maps and own the remaining status.
+
+Resource Types:
+
+### DMSPlanParams
+
+| Field | Description |
+| --- | --- |
+| `metadata`<br /> [Kubernetes meta/v1.ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#objectmeta-v1-meta) | Refer to the Kubernetes API documentation for the fields of the `metadata` field. |
+| `spec`<br /> [DMSPlanSpec](#dmsplanspec) |  |
+| `status`<br /> [DMSPlanStatus](#dmsplanstatus) |  |
+
+### DMSPlanSpec
+
+(*Appears on:* [DMSPlanParams](#dmsplanparams))
+
+DMSPlanSpec selects nodes, a structured blueprint and planner parameters.
+
+| Field | Description |
+| --- | --- |
+| `nodeSelector`<br /> map\[string\]string | NodeSelector is required; an explicit empty map selects all nodes. |
+| `blueprintRef`<br /> string | BlueprintRef names a same-namespace ConfigMap containing data\[“blueprint.yaml”\]. |
+| `profile`<br /> string |  |
+| `platformType`<br /> string |  |
+| `targetMap`<br /> [TargetMap](#targetmap) | TargetMap optionally supplies the doSPCX target map to bind, in the form of a blueprint targetMaps entry. Otherwise the planner uses a unique matching blueprint map, or assigns rails by PCI address when none match. |
+| `parameters`<br /> map\[string\]string | Parameters supplies blueprint-declared planner values as strings; the blueprint’s parameter declarations determine their types. |
+
+### DMSPlanStatus
+
+(*Appears on:* [DMSPlanParams](#dmsplanparams))
+
+DMSPlanStatus records binding resolution; it does not certify service or NIC readiness.
+
+| Field | Description |
+| --- | --- |
+| `observedGeneration`<br /> int64 |  |
+| `blueprintDigest`<br /> string |  |
+| `conditions`<br /> [\[\]Kubernetes meta/v1.Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#condition-v1-meta) |  |
+| `targetMapByHost`<br /> [map\[string\]github.com/Mellanox/network-operator/api/dms/v1alpha1.HostTargetMap](#hosttargetmap) |  |
+
+### HostTargetMap
+
+(*Appears on:* [DMSPlanStatus](#dmsplanstatus))
+
+HostTargetMap binds output to a node incarnation, generation and exact blueprint digest.
+
+| Field | Description |
+| --- | --- |
+| `TargetMap`<br /> [TargetMap](#targetmap) | (Members of `TargetMap` are embedded into this type.) |
+| `nodeUID`<br /> [k8s.io/apimachinery/pkg/types.UID](https://godoc.org/k8s.io/apimachinery/pkg/types#UID) |  |
+| `observedGeneration`<br /> int64 |  |
+| `blueprintDigest`<br /> string |  |
+| `conditions`<br /> [\[\]Kubernetes meta/v1.Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#condition-v1-meta) |  |
+
+### TargetEntry
+
+(*Appears on:* [TargetMapStage](#targetmapstage))
+
+TargetEntry is a logical target; projected post-breakout BDFs are not observed hardware.
+
+| Field | Description |
+| --- | --- |
+| `id`<br /> string |  |
+| `bdf`<br /> string |  |
+| `device_id`<br /> string |  |
+| `role`<br /> string |  |
+| `network`<br /> string |  |
+| `physical_label`<br /> string |  |
+| `rail`<br /> int32 |  |
+| `nic_index_in_rail`<br /> int32 |  |
+| `plane`<br /> int32 |  |
+| `port`<br /> int32 | Port is the explicit one-based physical port, independent of PCI function. |
+| `netdev`<br /> string |  |
+| `rdma_dev`<br /> string |  |
+| `pci_bus`<br /> string |  |
+| `mlx5`<br /> string |  |
+
+### TargetMap
+
+(*Appears on:* [DMSPlanSpec](#dmsplanspec), [HostTargetMap](#hosttargetmap))
+
+TargetMap retains the doSPCX wire representation, including opaque renderer fields.
+
+| Field | Description |
+| --- | --- |
+| `schema_version`<br /> int32 |  |
+| `platform_type`<br /> string |  |
+| `description`<br /> string |  |
+| `naming`<br /> string | Naming retains the upstream target naming mode (empty means by rail). |
+| `defaults`<br /> [map\[string\]k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1.JSON](https://godoc.org/k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1#JSON) | Defaults preserves arbitrary renderer values, including explicit null entries. |
+| `pre_breakout`<br /> [TargetMapStage](#targetmapstage) |  |
+| `post_breakout`<br /> [TargetMapStage](#targetmapstage) |  |
+| `inventory_stage`<br /> string |  |
+| `runtime`<br /> [map\[string\]k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1.JSON](https://godoc.org/k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1#JSON) | Runtime preserves arbitrary renderer values, including explicit null entries. |
+
+### TargetMapStage
+
+(*Appears on:* [TargetMap](#targetmap))
+
+TargetMapStage preserves targets and complete renderer-specific device records.
+
+| Field | Description |
+| --- | --- |
+| `targets`<br /> [\[\]TargetEntry](#targetentry) |  |
+| `devices`<br /> [\[\]Kubernetes pkg/apis/apiextensions/v1.JSON](https://godoc.org/k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1#JSON) | Devices contains complete JSON object records; nested values remain unpruned. |
 
 ## mellanox.com/v1alpha1
 
