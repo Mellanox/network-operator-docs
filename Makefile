@@ -63,9 +63,22 @@ $(HELM_DOCS): | $(TOOLSDIR)
 GEN_API_REF_DOCS_PKG := github.com/ahmetb/gen-crd-api-reference-docs
 GEN_API_REF_DOCS_VERSION ?= 819de227e5fe85ee70022e71191d7838847e075a
 GEN_CRD_API_REFERENCE_DOCS_BIN = gen-crd-api-reference-docs
-GEN_CRD_API_REFERENCE_DOCS = $(abspath $(TOOLSDIR)/$/$(GEN_CRD_API_REFERENCE_DOCS_BIN))-$(GEN_API_REF_DOCS_VERSION)
+# The tool type-checks the operator API with the go/types of the Go toolchain it
+# was built with, so it must be built with a Go release at least as new as the one
+# the operator targets (a Go 1.23 build fails on Go 1.27 syntax). The pinned tool
+# commit depends on an old golang.org/x/tools that does not build with recent Go
+# releases, hence it is built from a checkout with x/tools bumped.
+GEN_API_REF_DOCS_XTOOLS_VERSION ?= v0.54.0
+GEN_CRD_API_REFERENCE_DOCS = $(abspath $(TOOLSDIR)/$/$(GEN_CRD_API_REFERENCE_DOCS_BIN))-$(GEN_API_REF_DOCS_VERSION)-xtools-$(GEN_API_REF_DOCS_XTOOLS_VERSION)
 $(GEN_CRD_API_REFERENCE_DOCS): | $(TOOLSDIR)
-	$(call go-install-tool,$(GEN_API_REF_DOCS_PKG),$(GEN_CRD_API_REFERENCE_DOCS_BIN),$(GEN_API_REF_DOCS_VERSION))
+	@echo "Building $(GEN_CRD_API_REFERENCE_DOCS_BIN)@$(GEN_API_REF_DOCS_VERSION) with golang.org/x/tools $(GEN_API_REF_DOCS_XTOOLS_VERSION) to $@"
+	set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	git clone -q https://$(GEN_API_REF_DOCS_PKG) "$$tmp/src"; \
+	cd "$$tmp/src"; \
+	git checkout -q $(GEN_API_REF_DOCS_VERSION); \
+	go get golang.org/x/tools@$(GEN_API_REF_DOCS_XTOOLS_VERSION); \
+	go mod tidy; \
+	go build -o $@ .
 
 # go-install-tool will 'go install' a go module $1 with version $3 and install it with the name $2-$3 to $TOOLSDIR.
 define go-install-tool
